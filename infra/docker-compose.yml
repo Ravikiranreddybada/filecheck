@@ -1,0 +1,101 @@
+# The whole system on one server (PLAN.md 5.1). The same file runs on the laptop backup (docs/runbook.md).
+#   cp backend/.env.example infra/.env   # fill in, then:
+#   docker compose -f infra/docker-compose.yml up -d --build
+# Files in MinIO instead of the shared volume (docs/plan-ui-speed.md, phase 4): set STORAGE_BACKEND=s3 and
+# the S3_* values in infra/.env, then add --profile s3. Local disk stays the default.
+name: filecheck
+
+x-app: &app
+  build: { context: ../backend }
+  image: filecheck-app
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://filecheck:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}@postgres:5432/filecheck
+    STORAGE_DIR: /data/files
+  volumes: [files:/data/files]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: filecheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_DB: filecheck
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filecheck"]
+      interval: 5s
+      retries: 20
+
+  migrate:  # runs once on each start: tables, then the seed specs
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "python -m app.cli migrate && python -m app.cli seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:  # 2 copies; Caddy spreads requests over them. Limits and live updates are shared through Postgres.
+    <<: *app
+    deploy: { replicas: 2 }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/readyz')"]
+      interval: 30s
+      timeout: 5s
+
+  worker-instant:  # one customer's file at a time, so a bulk order never holds it up (docs/plan-ui-speed.md)
+    <<: *app
+    command: ["python", "-m", "app.cli", "worker", "instant"]
+    deploy: { resources: { limits: { memory: 1g } } }  # measured peak: 630 MB on a 48 MP photo; more: --scale worker-instant=N
+
+  worker-media:  # bulk orders, staff re-runs, delivery, payment events
+    <<: *app
+    command: ["python", "-m", "app.cli", "worker", "media"]
+    deploy: { resources: { limits: { memory: 2g } } }
+
+  worker-agent:  # WhatsApp agent jobs
+    <<: *app
+    command: ["python", "-m", "app.cli", "worker", "agent"]
+
+  scheduler:  # SLA timers, reminders, expiry, deletes, daily report
+    <<: *app
+    command: ["python", "-m", "app.cli", "scheduler"]
+
+  minio:  # optional S3-type store: docker compose --profile s3 up -d
+    image: minio/minio:latest
+    profiles: [s3]
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-filecheck}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in infra/.env for the s3 profile}
+    volumes: [minio:/data]  # no ports published: only the app containers reach it
+
+  minio-bucket:  # makes the private bucket once
+    image: minio/mc:latest
+    profiles: [s3]
+    restart: "no"
+    depends_on: [minio]
+    entrypoint: ["sh", "-c", "until mc alias set fc http://minio:9000 \"$$U\" \"$$P\"; do sleep 1; done && mc mb -p fc/$$B && mc anonymous set none fc/$$B"]
+    environment:
+      U: ${S3_ACCESS_KEY:-filecheck}
+      P: ${S3_SECRET_KEY:-}
+      B: ${S3_BUCKET:-filecheck}
+
+  web:  # Caddy: HTTPS, the React site, and /api to FastAPI
+    build: { context: .., dockerfile: infra/web.Dockerfile }
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [api]
+
+volumes:
+  pg:
+  files:
+  caddy:
+  minio:

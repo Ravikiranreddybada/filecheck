@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #13201f;
+  --color-muted: #5b6b69;
+  --color-line: #dfe6e4;
+  --color-paper: #f6f8f7;
+  --color-brand: #0f3d3e;
+  --color-brand-2: #1d6b6c;
+  --color-accent: #f4c95d;
+  --color-ok: #1f7a4d;
+  --color-ok-bg: #e6f4ec;
+  --color-bad: #b3261e;
+  --color-bad-bg: #fdecea;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fff4d6;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --radius-card: 14px;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-paper text-ink antialiased; font-family: var(--font-sans); }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.tabular { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* The band that sweeps over the photo while it is checked (order/CheckView.tsx). */
+.scan-band {
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent);
+  animation: scan 1.6s ease-in-out infinite alternate;
+}
+@keyframes scan { from { top: -2.5rem; } to { top: 100%; } }

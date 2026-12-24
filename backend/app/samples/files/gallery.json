@@ -1,0 +1,107 @@
+{
+ "fields": {
+  "name": "ASHA SPECIMEN",
+  "dob": "14/08/1996",
+  "number": "ZZZPZ4821Z"
+ },
+ "samples": [
+  {
+   "code": "photo_good",
+   "file": "photo_good.jpg",
+   "title": "Good photo (JPG)",
+   "for": "photo",
+   "expect": "pass"
+  },
+  {
+   "code": "photo_good_heic",
+   "file": "photo_good.heic",
+   "title": "Good photo (iPhone HEIC)",
+   "for": "photo",
+   "expect": "pass"
+  },
+  {
+   "code": "photo_busy_background",
+   "file": "photo_busy_background.jpg",
+   "title": "Busy background",
+   "for": "photo",
+   "expect": "fail"
+  },
+  {
+   "code": "photo_too_small",
+   "file": "photo_too_small.jpg",
+   "title": "Too small",
+   "for": "photo",
+   "expect": "fail"
+  },
+  {
+   "code": "photo_blurry",
+   "file": "photo_blurry.jpg",
+   "title": "Blurry",
+   "for": "photo",
+   "expect": "fail"
+  },
+  {
+   "code": "signature_good",
+   "file": "signature_good.jpg",
+   "title": "Signature, blue ink",
+   "for": "signature",
+   "expect": "pass"
+  },
+  {
+   "code": "signature_three",
+   "file": "signature_three.jpg",
+   "title": "Three signatures (UPSC)",
+   "for": "signature",
+   "expect": "pass"
+  },
+  {
+   "code": "signature_red_ink",
+   "file": "signature_red_ink.jpg",
+   "title": "Red ink",
+   "for": "signature",
+   "expect": "fail"
+  },
+  {
+   "code": "document_clean",
+   "file": "document_clean.jpg",
+   "title": "Clean scan",
+   "for": "document",
+   "expect": "pass"
+  },
+  {
+   "code": "document_clean_pdf",
+   "file": "document_clean.pdf",
+   "title": "Clean scan (PDF)",
+   "for": "document",
+   "expect": "pass"
+  },
+  {
+   "code": "document_phone_photo",
+   "file": "document_phone_photo.jpg",
+   "title": "Phone photo of a page",
+   "for": "document",
+   "expect": "pass"
+  },
+  {
+   "code": "document_poor",
+   "file": "document_poor.jpg",
+   "title": "Poor phone photo",
+   "for": "document",
+   "expect": "pass"
+  },
+  {
+   "code": "document_unclear",
+   "file": "document_unclear.jpg",
+   "title": "Very unclear photo",
+   "for": "document",
+   "expect": "weak"
+  },
+  {
+   "code": "aadhaar_specimen",
+   "file": "aadhaar_specimen.jpg",
+   "title": "Aadhaar (made up)",
+   "for": "document",
+   "expect": "fail"
+  }
+ ]
+}

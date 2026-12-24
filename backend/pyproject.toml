@@ -1,0 +1,62 @@
+[project]
+name = "filecheck"
+version = "0.1.0"
+description = "Photo and document file service: V1"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "boto3>=1.40",
+    "cryptography>=51.0.1",
+    "fastapi>=0.168.4",
+    "google-genai>=3.12.0",
+    "httpx>=0.29.0",
+    "img2pdf>=0.6.3",
+    "mcp>=2.4.1",
+    "mediapipe>=1.5.0",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
+    "pikepdf>=10.19.0",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
+    "psycopg[binary]>=3.3.11",
+    "pydantic-settings>=2.16.4",
+    "pypdfium2>=5.16.0",
+    "python-multipart>=0.0.37",
+    "rapidocr>=3.10.1",
+    "sqlalchemy>=2",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "scikit-image>=0.26.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/config.py" = ["S105"]  # public dev defaults, refused by check_safe() in prod
+"tests/**" = ["S105", "S106"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/samples/make_samples.py"]

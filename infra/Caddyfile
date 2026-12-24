@@ -1,0 +1,48 @@
+# SITE_ADDRESS: your DuckDNS name (e.g. filecheck-demo.duckdns.org) for a free HTTPS certificate,
+# or ":80" on the laptop behind a tunnel.
+{$SITE_ADDRESS::80} {
+	# Not the live-updates stream: compressing it would hold events back in a buffer.
+	@compress not path_regexp ^/api/orders/[^/]+/events$
+	encode @compress zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Uploads are up to 15 MB (MAX_UPLOAD_BYTES); allow a little for the form wrapper.
+	request_body /api/* {
+		max_size 16MB
+	}
+
+	handle /api/* {
+		# Every copy of the api service (docker compose deploy.replicas), found again every 10 s.
+		reverse_proxy {
+			dynamic a {
+				name api
+				port 8000
+				refresh 10s
+			}
+			lb_policy round_robin
+			lb_retries 2
+			flush_interval -1  # pass live-update events through at once
+		}
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

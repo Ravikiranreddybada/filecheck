@@ -1,0 +1,23 @@
+# secrets: keys go in .env files, never in git (PLAN.md: put the keys in the .env file yourself)
+.env
+.env.*
+!.env.example
+*.age.key
+infra/backups/
+
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+backend/var/
+
+# node
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# Third-party site captures for internal research only. Never publish.
+docs/research/*/screens/
