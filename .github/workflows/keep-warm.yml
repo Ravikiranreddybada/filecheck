@@ -1,0 +1,17 @@
+name: keep-warm
+
+# Render's free plan sleeps after 15 minutes idle, and the first request then takes ~50 s,
+# longer than the Vercel proxy waits (it returns 502). A ping every 10 minutes keeps the
+# demo API awake: ~744 hours a month, inside the free plan's 750.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the API health check
+        run: curl -fsS -m 120 --retry 2 --retry-delay 10 https://filecheck-api-sztc.onrender.com/api/healthz

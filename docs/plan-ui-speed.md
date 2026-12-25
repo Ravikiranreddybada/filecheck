@@ -225,7 +225,7 @@ Built on 2026-12-24. All on this laptop (32 cores), against the dev Postgres.
 | 2. Browser shrink, upload | Shrink, XHR upload with progress, Cancel, 2 retries, `Idempotency-Key`; Upload and Take photo buttons | `frontend/src/shared/shrink.ts`, `api.ts`, `checkout/Dropzone.tsx` |
 | 3. Fast path, live updates | `instant` queue; SSE over LISTEN/NOTIFY with polling as the fallback; background check on a copy of 800 px or less; ruler numbers; early refusal of bodies over 16 MB | `app/core/events.py`, `app/api/body_limit.py`, `order_items.overlay` |
 | 4. Scale | 2 API copies behind Caddy; limits and login lockout in Postgres; S3-type storage (MinIO profile); load test | `app/core/ratelimit.py`, `app/core/storage.py`, `infra/`, `risk-tests/load_upload.py` |
-| 5. UI | Spec page (promise line, 3 steps, FAQ, sticky phone button); checking screen with the real steps and a scan band; result with rulers, check pills and Retake; `?item=` after upload; 2-step pay page; FAQ on home | `frontend/src/order/CheckView.tsx`, `checkout/Explain.tsx`, `order/PayPage.tsx` |
+| 5. UI | Home hero with one main action and a "Choose a document" dialog (spec card, before/after with rulers from `/api/specs` `ratio`; 2026-12-25); spec page (promise line, 3 steps, FAQ, sticky phone button); checking screen with the real steps and a scan band; result with rulers, check pills and Retake; `?item=` after upload; 2-step pay page; FAQ on home | `frontend/src/order/CheckView.tsx`, `checkout/Explain.tsx`, `checkout/ChooseDocument.tsx`, `order/PayPage.tsx` |
 | 6. Tests, docs | Tests below; README, design.md, PLAN.md §5, risk-tests README, this section | |
 
 ### Changed from the plan while building

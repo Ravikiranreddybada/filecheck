@@ -39,6 +39,8 @@ export type Spec = {
   check_only: boolean;
   payment_card?: boolean; // a card photo for a card check: digits masked, original deleted at once
   form_fields: FormField[];
+  background?: string | null; // "white", "light"… when the rule fixes one
+  ratio?: number | null; // width / height of the delivered file, when the rule fixes a shape
 };
 
 type Expect = "pass" | "fail" | "weak";

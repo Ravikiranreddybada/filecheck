@@ -3,6 +3,7 @@
 The customer proves access with the private order token: header X-Order-Token, or ?t= for <img> and links.
 """
 import asyncio
+import io
 import json
 import threading
 import time
@@ -23,6 +24,7 @@ from app.core import alerts, clock, crypto, events, ratelimit
 from app.core.config import get_settings
 from app.core.db import DB
 from app.core.storage import get_storage
+from app.media.card import ID1_RATIO
 from app.models import Check, DevOutbox, File, Message, Order, OrderItem
 from app.orders import service
 from app.orders.service import OrderError
@@ -69,8 +71,21 @@ def list_specs(db: Session = DB) -> list[dict]:
              "price_paise": s.price_paise, "status": s.status, "checked_on": s.checked_on, "source_url": s.source_url,
              "accept": s.rules.get("accept", []), "output": s.rules.get("output", {}),
              "check_only": bool(s.rules.get("check_only")), "payment_card": bool(s.rules.get("payment_card")),
+             "background": s.rules.get("background"), "ratio": crop_ratio(s.kind, s.rules),
              "form_fields": s.form_fields}
             for s in service.sellable_specs(db)]
+
+
+def crop_ratio(kind: str, rules: dict) -> float | None:
+    """Width / height of the file we deliver, when the rule fixes a shape (for the preview on the chooser)."""
+    out = rules.get("output", {})
+    if out.get("width") and out.get("height"):
+        return out["width"] / out["height"]
+    if rules.get("ratio"):
+        return float(rules["ratio"])
+    if kind == "document" and (out.get("format") == "JPEG" or rules.get("payment_card")):
+        return ID1_RATIO  # media/document.py sends these to the card cropper, which keeps the ID-1 shape
+    return None
 
 
 @router.get("/samples")
@@ -88,11 +103,26 @@ def _sample(code: str) -> dict:
 
 
 @router.get("/samples/{code}")
-def sample_file(code: str) -> Response:
+def sample_file(code: str, view: str | None = None) -> Response:
+    """The sample file itself. `?view=jpg` gives a small JPEG of a HEIC sample, since most browsers can't show HEIC."""
     s = _sample(code)
     data = (SAMPLES / s["file"]).read_bytes()
-    return Response(data, media_type=MIME_BY_EXT[s["file"].rsplit(".", 1)[1]],
-                    headers={"Cache-Control": "public, max-age=3600"})
+    ext = s["file"].rsplit(".", 1)[1]
+    if view == "jpg" and ext == "heic":
+        data, ext = heic_preview(data), "jpg"
+    return Response(data, media_type=MIME_BY_EXT[ext], headers={"Cache-Control": "public, max-age=3600"})
+
+
+def heic_preview(data: bytes, side: int = 600) -> bytes:
+    from PIL import Image, ImageOps
+
+    from app.media import files  # noqa: F401 - registers the HEIF opener
+
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    img.thumbnail((side, side))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=85)
+    return out.getvalue()
 
 
 # ---------------- orders ----------------

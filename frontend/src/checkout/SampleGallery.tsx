@@ -24,7 +24,7 @@ export function SampleGallery({ kind, spec, disabled, onPick }: { kind: string; 
               className="block w-full rounded-xl bg-white p-1.5 text-left ring-1 ring-line hover:ring-brand-2 disabled:opacity-50">
               {s.url.endsWith("_pdf") || s.code.endsWith("_pdf") || s.code.startsWith("statement_")
                 ? <span className="grid aspect-[3/4] w-full place-items-center rounded-lg bg-paper text-xs font-bold text-muted">PDF</span>
-                : <img src={s.url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-lg bg-paper object-cover" />}
+                : <img src={s.code.endsWith("_heic") ? `${s.url}?view=jpg` : s.url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-lg bg-paper object-cover" />}
               <span className="mt-1 block truncate text-xs font-medium">{s.title}</span>
               <span className="mt-0.5 block">
                 {(() => {

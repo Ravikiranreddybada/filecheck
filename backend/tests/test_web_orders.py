@@ -23,6 +23,25 @@ def test_form_is_built_from_the_spec_record(client):
     assert limit["type"] == "select" and 200 in limit["options"]
 
 
+def test_spec_list_gives_the_shape_and_background_for_the_chooser(client):
+    by_code = {s["code"]: s for s in client.get("/api/specs").json()}
+    assert abs(by_code["in_passport_photo"]["ratio"] - 630 / 810) < 1e-9
+    assert by_code["in_passport_photo"]["background"] == "white"
+    assert abs(by_code["kyc_id_card"]["ratio"] - 85.60 / 53.98) < 1e-9  # the card cropper keeps ID-1
+    assert by_code["id_certificate_pdf"]["ratio"] is None  # a PDF keeps its own shape
+
+
+def test_heic_sample_has_a_jpeg_view_for_browsers(client):
+    raw = client.get("/api/samples/photo_good_heic")
+    assert raw.headers["content-type"] == "image/heic"
+    view = client.get("/api/samples/photo_good_heic?view=jpg")
+    assert view.status_code == 200 and view.headers["content-type"] == "image/jpeg"
+    img = Image.open(io.BytesIO(view.content))
+    assert img.format == "JPEG" and max(img.size) <= 600
+    same = client.get("/api/samples/photo_good?view=jpg")  # a JPEG sample is served as it is
+    assert same.content == (SAMPLES / "photo_good.jpg").read_bytes()
+
+
 def test_consent_is_required(client):
     r = client.post("/api/orders", json={"spec_code": "in_passport_photo"})
     assert r.status_code == 422
