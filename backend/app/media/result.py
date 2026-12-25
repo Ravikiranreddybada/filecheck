@@ -23,6 +23,9 @@ class Outcome:
     weak: bool = False  # weak OCR: staff check after payment
     staff_reason: str = ""  # we made a file but a person must look (e.g. KB minimum not reached)
     delete_now: bool = False  # e.g. Aadhaar found: reject and delete the original at once
+    # Keep the result but delete the upload at once: a payment card photo may hold the full card number
+    # (PCI DSS), and only our masked copy may be kept.
+    delete_original: bool = False
     # Numbers for the rulers the browser draws on the preview (plan-ui-speed phase 3): output px, and the
     # head's top and bottom as % of the photo height, measured on the final crop.
     overlay: dict = field(default_factory=dict)

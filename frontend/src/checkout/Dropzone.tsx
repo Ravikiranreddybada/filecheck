@@ -19,7 +19,7 @@ export function Dropzone({ accept, disabled, busy, label, kind = "photo", progre
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const noun = kind === "document" ? "document" : kind === "signature" ? "signature" : "photo";
+  const noun = kind === "document" ? "document" : kind === "signature" ? "signature" : kind === "image" ? "image" : "photo";
   const off = disabled || busy || !!progress;
 
   function drop(e: DragEvent) {

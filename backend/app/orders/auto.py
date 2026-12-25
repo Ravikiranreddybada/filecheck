@@ -11,6 +11,7 @@ Score, 0 to 100, from the margins the checks measured:
              check (head tilt). Grain and wall level are measured on their own because noise raises the
              sharpness number and a grey wall can still look "plain" (found with the labelled set).
 - document:  OCR confidence. The match with the customer's confirmed fields is a hard check (needs_staff_check).
+             A check-only statement reads nothing, so it scores 100 once every hard check passes.
 - signature: how far the ink fill sits inside the spec's range.
 The limit is chosen with `python -m app.cli calibrate` on the labelled samples (docs/auto-approve.md).
 """
@@ -42,6 +43,12 @@ class Verdict:
         if not self.hard_ok:
             return "; ".join(self.reasons)
         return f"score {self.score:.0f} " + (f">= limit {limit:.0f}" if self.score >= limit else f"< limit {limit:.0f}")
+
+
+def needs_fields(spec) -> bool:
+    """A document whose fields we read must have them confirmed by the customer. A check-only statement
+    reads none, so it goes straight on."""
+    return spec.kind == "document" and bool(spec.rules.get("fields"))
 
 
 # ---------- the switch ----------
@@ -149,14 +156,15 @@ def judge(db: Session, item: OrderItem) -> Verdict:
         reasons.append("no final file")
     if item.needs_staff_check:
         reasons.append("flagged for staff (weak read, changed fields, or output note)")
-    if item.spec.kind == "document" and item.waiting_for != "confirmed":
+    if needs_fields(item.spec) and item.waiting_for != "confirmed":
         reasons.append("fields not confirmed by the customer")
 
     ocr = None
     if item.spec.kind == "document":
         ocr = db.scalar(select(Extraction).where(Extraction.item_id == item.id, Extraction.provider != "customer")
                         .order_by(Extraction.created_at.desc()).limit(1))
-    score = score_of(item.spec.kind, {c.rule: c for c in rows}, item.spec.rules, ocr.confidence if ocr else None)
+    confidence = ocr.confidence if ocr else (1.0 if item.spec.rules.get("check_only") else None)
+    score = score_of(item.spec.kind, {c.rule: c for c in rows}, item.spec.rules, confidence)
     return Verdict(round(score, 1), not reasons, reasons)
 
 
@@ -165,6 +173,8 @@ def score_of(kind: str, by_rule: dict, rules: dict, ocr_confidence: float | None
         return photo_score(by_rule, rules)
     if kind == "document":
         return _clamp(100 * ocr_confidence) if ocr_confidence is not None else 0.0
+    if kind == "image":  # card artwork: exact pixels, format and content checks, nothing to grade
+        return 100.0 if by_rule and all(c.passed for c in by_rule.values()) else 0.0
     return signature_score(by_rule, rules)
 
 

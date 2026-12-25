@@ -164,4 +164,4 @@ def ops(client):
     return lambda role="admin", email=None: Ops(client, role, email)
 
 
-GALLERY_FIELDS = {"name": "ASHA SPECIMEN", "dob": "14/08/1996", "number": "ZZZPZ4821Z"}
+GALLERY_FIELDS = {"name": "ASHA SPECIMEN", "dob": "14/08/1996", "number": "ABCPS4821K"}

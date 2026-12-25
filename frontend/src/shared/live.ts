@@ -50,6 +50,10 @@ export const CHECK_STEPS: Record<string, { label: string; steps: string[] }[]> =
     { label: "Reading your file", steps: ["read"] },
     { label: "Checking and sizing the document", steps: ["document"] },
   ],
+  image: [
+    { label: "Reading your image", steps: ["read", "decode"] },
+    { label: "Cutting it to the card's shape", steps: ["artwork"] },
+  ],
 };
 
 export function stepIndex(kind: string, step: string | undefined): number {

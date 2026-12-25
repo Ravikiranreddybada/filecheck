@@ -11,15 +11,15 @@ def encode(img: Image.Image, quality: int, subsampling: int = 2) -> bytes:
     return buf.getvalue()
 
 
-def fit_jpeg(img: Image.Image, min_kb: float, max_kb: float) -> bytes | None:
-    """Highest quality inside [min_kb, max_kb]. None when no setting fits.
+def fit_jpeg(img: Image.Image, min_kb: float, max_kb: float, min_quality: int = 5) -> bytes | None:
+    """Highest quality inside [min_kb, max_kb], never under min_quality. None when no setting fits.
 
     If even the best quality is under the minimum, try 4:4:4 colour (bigger files). We never add
     fake bytes to reach a minimum; the item goes to staff instead (plan 7.6).
     """
     lo_b, hi_b = min_kb * 1024, max_kb * 1024
     for subsampling in (2, 0):
-        lo, hi, best = 5, 95, None
+        lo, hi, best = min_quality, 95, None
         while lo <= hi:
             q = (lo + hi) // 2
             data = encode(img, q, subsampling)
@@ -29,7 +29,7 @@ def fit_jpeg(img: Image.Image, min_kb: float, max_kb: float) -> bytes | None:
                 hi = q - 1
         if best is not None and len(best) >= lo_b:
             return best
-        if best is None:  # even quality 5 is too big: more subsampling cannot help
+        if best is None:  # even the lowest allowed quality is too big: more subsampling cannot help
             return None
     return None
 

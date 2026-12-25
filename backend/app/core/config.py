@@ -2,6 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -76,6 +77,15 @@ class Settings(BaseSettings):
     auto_approve_threshold: float = 57.0  # chosen with `python -m app.cli calibrate` (docs/auto-approve.md)
     audit_percent: int = 10  # share of auto-approved items that staff also check later
     ocr_threads: int = 0  # 0: one per core (rule from the risk tests)
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        # Hosts such as Render hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the psycopg driver named.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     def check_safe(self) -> None:
         """Refuse to start in prod with a dev default secret, or with live payment keys."""

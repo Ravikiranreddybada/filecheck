@@ -51,9 +51,12 @@ def measure_output(data: bytes, rules: dict) -> list[CheckResult]:
     img = Image.open(io.BytesIO(data))
     kb = len(data) / 1024
     checks = [ok("format", img.format) if img.format == "JPEG" else fail("format", "wrong format", str(img.format))]
-    w_ok = out.get("min_width", 0) <= img.width <= out.get("max_width", 10**6)
+    if "width" in out:
+        w_ok = img.size == (out["width"], out["height"])
+    else:
+        w_ok = out.get("min_width", 0) <= img.width <= out.get("max_width", 10**6)
     checks.append(ok("pixels", f"{img.width}x{img.height}") if w_ok else
-                  fail("pixels", "width outside the spec", f"{img.width}x{img.height}"))
+                  fail("pixels", "pixel size outside the spec", f"{img.width}x{img.height}"))
     checks.append(ok("kb", f"{kb:.1f} KB") if out["min_kb"] <= kb <= out["max_kb"] else
                   fail("kb", "file size outside the KB range", f"{kb:.1f} KB"))
     checks.append(ok("no_hidden_data") if len(img.getexif()) == 0 else fail("no_hidden_data", "hidden data"))
@@ -111,6 +114,9 @@ def process(img: Image.Image, rules: dict) -> Outcome:
     # Keep a normal signature box shape: at least 2.5 wide for each 1 high for one signature.
     if need == 1:
         box_w, box_h = max(box_w, box_h * 2.5), max(box_h, box_w / 5)
+    if "width" in out:  # a fixed box (PAN: 354x157): widen the short side with paper, never squash the ink
+        want = out["width"] / out["height"]
+        box_w, box_h = max(box_w, box_h * want), max(box_h, box_w / want)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if "clean" in rules.get("allowed", []):
         # Clean: paper pixels become pure white. The ink is untouched.
@@ -124,6 +130,13 @@ def process(img: Image.Image, rules: dict) -> Outcome:
     padded = ImageOps.expand(source, border=pad, fill="white")
     canvas = padded.crop((round(cx - box_w / 2) + pad, round(cy - box_h / 2) + pad,
                           round(cx + box_w / 2) + pad, round(cy + box_h / 2) + pad))
+    if "width" in out:
+        if canvas.width < out["width"]:
+            o.input_checks.append(fail("pixels", "The signature photo is too small. Take it closer, filling the "
+                                       "screen with the paper.", f"{canvas.width} px wide"))
+            return o
+        final = canvas.resize((out["width"], out["height"]), Image.LANCZOS)
+        return _encode(o, final, rules)
     width = canvas.width
     if "max_width" in out and width > out["max_width"]:
         width = out["max_width"]
@@ -133,6 +146,11 @@ def process(img: Image.Image, rules: dict) -> Outcome:
         return o
     final = canvas if width == canvas.width else canvas.resize(
         (width, round(canvas.height * width / canvas.width)), Image.LANCZOS)
+    return _encode(o, final, rules)
+
+
+def _encode(o: Outcome, final: Image.Image, rules: dict) -> Outcome:
+    out = rules["output"]
     o.preview = jpeg.preview(final)
     data = jpeg.fit_jpeg(final, out["min_kb"], out["max_kb"])
     if data is None:

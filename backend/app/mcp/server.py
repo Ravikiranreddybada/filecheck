@@ -78,7 +78,8 @@ def _safe(fn):
 
 _WORDS = {"indian": "india", "photograph": "photo", "pic": "photo", "picture": "photo", "sign": "signature",
           "pdf": "document", "certificate": "document", "id": "document", "card": "document", "british": "uk",
-          "passport": "passport", "visa": "visa"}
+          "passport": "passport", "visa": "visa", "credit": "kyc", "debit": "kyc", "loan": "kyc", "bank": "kyc",
+          "fintech": "kyc", "ckyc": "kyc", "statement": "statement", "payslip": "salary"}
 
 
 def _words(text: str) -> set[str]:
@@ -103,7 +104,9 @@ def find_specs(query: str) -> dict:
                              "what_we_do": s.rules.get("summary", ""), "accepts": s.rules.get("accept", [])}
                             for s in top[:5]],
                 "note": "" if top else "No spec matched. We sell passport and visa photos, exam photos and "
-                                       "signatures, and ID or certificate PDFs."}
+                                       "signatures, ID or certificate PDFs, KYC files for a card or loan, "
+                                       "and card files (card art, a custom card photo, a card photo with "
+                                       "the digits hidden)."}
 
 
 @server.tool()

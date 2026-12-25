@@ -1,6 +1,6 @@
 """One entry point for every file (plan 7.6). Pure: bytes in, Outcome out. No database here."""
 from app.core.config import get_settings
-from app.media import document, photo, signature, timing
+from app.media import artwork, document, photo, signature, timing
 from app.media.files import BadFile, check_upload, load_image
 from app.media.result import Outcome, fail, ok
 
@@ -16,6 +16,9 @@ def process(kind: str, rules: dict, data: bytes, options: dict | None = None, is
             loaded = load_image(data, s.max_pixels)
         if kind == "photo":
             o = photo.process(data, loaded.image, file_kind, rules)
+        elif kind == "image":
+            with timing.step("artwork"):
+                o = artwork.process(data, loaded.image, rules)
         elif kind == "signature":
             with timing.step("signature"):
                 o = signature.process(loaded.image, rules)

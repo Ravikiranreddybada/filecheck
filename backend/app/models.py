@@ -41,9 +41,9 @@ class Spec(Base):
     code: Mapped[str] = mapped_column(String(64), index=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
     name: Mapped[str] = mapped_column(String(200))
-    category: Mapped[str] = mapped_column(String(32))  # passport_visa, exam, document
+    category: Mapped[str] = mapped_column(String(32))  # passport_visa, exam, document, kyc, cards
     country: Mapped[str] = mapped_column(String(64), default="")
-    kind: Mapped[str] = mapped_column(String(16))  # photo, signature, document
+    kind: Mapped[str] = mapped_column(String(16))  # photo, signature, document, image (card art)
     rules: Mapped[dict] = mapped_column(JSON)
     form_fields: Mapped[list] = mapped_column(JSON, default=list)
     price_paise: Mapped[int] = mapped_column(Integer)

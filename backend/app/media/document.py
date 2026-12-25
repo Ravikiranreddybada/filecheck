@@ -1,4 +1,7 @@
-"""ID and certificate PDFs: straighten, clean, OCR, read fields, reject Aadhaar, A4 PDF under a KB limit."""
+"""ID and certificate PDFs: straighten, clean, OCR, read fields, reject Aadhaar, A4 PDF under a KB limit.
+
+Three modes branch off at the top of process(): a payment card photo that is masked (app.media.paycard), a
+colour ID card JPEG (app.media.card) and a statement PDF that is checked but never changed (app.media.statement)."""
 import io
 import re
 
@@ -9,7 +12,7 @@ import pikepdf
 import pypdfium2 as pdfium
 from PIL import Image
 
-from app.media import jpeg
+from app.media import card, jpeg, numbers, paycard, statement
 from app.media.files import BadFile
 from app.media.ocr import Line, get_ocr
 from app.media.result import CheckResult, Outcome, fail, ok
@@ -177,7 +180,62 @@ def measure_output(data: bytes, page_count: int, limit_kb: int) -> list[CheckRes
     return checks
 
 
+def _aadhaar_and_fields(o: Outcome, lines: list[Line], rules: dict) -> bool:
+    """Rule R10 and the field read, shared by the A4 and card modes. False when the file must stop here."""
+    text = " ".join(line.text for line in lines)
+    if rules.get("reject_aadhaar") and looks_like_aadhaar(text):
+        o.input_checks.append(fail("no_aadhaar", "This looks like an Aadhaar card. We do not take Aadhaar files. "
+                                   "Your file has been deleted.", "Aadhaar found"))
+        o.delete_now = True
+        return False
+    o.input_checks.append(ok("no_aadhaar"))
+    if not lines:
+        o.input_checks.append(fail("text_found", "We could not find any text. Take the photo straight on, "
+                                   "in good light, with the whole page in view."))
+        return False
+    o.input_checks.append(ok("text_found", f"{len(lines)} lines"))
+    return True
+
+
+def _card(data: bytes, rules: dict, max_pixels: int) -> Outcome:
+    from app.media.files import load_image
+
+    o, gray = card.process(load_image(data, max_pixels).image, rules)
+    lines = get_ocr().read(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))
+    if rules.get("reject_aadhaar") and looks_like_aadhaar(" ".join(line.text for line in lines)):
+        # Rule R10 comes first, whatever else failed: the customer sees this message and the file goes.
+        o.input_checks.insert(0, fail("no_aadhaar", "This looks like an Aadhaar card. We do not take Aadhaar "
+                                      "files. Your file has been deleted.", "Aadhaar found"))
+        o.delete_now, o.output, o.output_checks, o.preview = True, None, [], None
+        return o
+    if not o.input_ok or not _aadhaar_and_fields(o, lines, rules):
+        o.output, o.output_checks = None, []
+        return o
+    fields, score = read_fields(lines)
+    wanted = rules.get("fields", [])
+    o.weak = score < WEAK_SCORE or any(f not in fields for f in wanted)
+    o.fields = {k: fields.get(k, "") for k in wanted}
+    o.confidence = round(score, 3)
+    number = fields.get("number", "")
+    if numbers.PAN_RE.fullmatch(number):
+        problem = numbers.pan_problem(number, fields.get("name", ""))
+        if problem:  # a misread letter is far likelier than a fake card: a person looks, the file is not refused
+            o.weak, o.staff_reason = True, problem
+    return o
+
+
 def process(data: bytes, kind: str, rules: dict, options: dict, is_sample: bool, max_pixels: int) -> Outcome:
+    if rules.get("check_only"):
+        return statement.process(data, kind, rules, options)
+    if rules.get("payment_card"):
+        if kind == "pdf":
+            raise BadFile("Upload a photo of the front of the card (JPG, PNG or HEIC), not a PDF.")
+        from app.media.files import load_image
+        return paycard.process(load_image(data, max_pixels).image, rules, options)
+    if rules.get("output", {}).get("format") == "JPEG":
+        if kind == "pdf":
+            raise BadFile("Upload a photo of the card (JPG, PNG or HEIC), not a PDF.")
+        return _card(data, rules, max_pixels)
     o = Outcome(provider="rapidocr")
     pages = pages_from(data, kind, rules.get("max_pages", 5), max_pixels)
     o.input_checks.append(ok("readable", f"{len(pages)} page(s)"))
@@ -190,18 +248,8 @@ def process(data: bytes, kind: str, rules: dict, options: dict, is_sample: bool,
         gray = clean(gray)
         cleaned.append(Image.fromarray(gray).convert("RGB"))
         all_lines += get_ocr().read(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))
-    text = " ".join(line.text for line in all_lines)
-    if rules.get("reject_aadhaar") and looks_like_aadhaar(text):
-        o.input_checks.append(fail("no_aadhaar", "This looks like an Aadhaar card. We do not take Aadhaar files. "
-                                   "Your file has been deleted.", "Aadhaar found"))
-        o.delete_now = True
+    if not _aadhaar_and_fields(o, all_lines, rules):
         return o
-    o.input_checks.append(ok("no_aadhaar"))
-    if not all_lines:
-        o.input_checks.append(fail("text_found", "We could not find any text. Take the photo straight on, "
-                                   "in good light, with the whole page in view."))
-        return o
-    o.input_checks.append(ok("text_found", f"{len(all_lines)} lines"))
 
     fields, score = read_fields(all_lines)
     wanted = rules.get("fields", [])

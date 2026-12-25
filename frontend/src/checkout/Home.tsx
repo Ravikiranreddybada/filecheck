@@ -6,7 +6,7 @@ import { Badge, Card, ErrorText, Shell, Spinner } from "../shared/ui";
 import { recentOrders } from "../order/recent";
 import { Faq, HowItWorks } from "./Explain";
 
-const ORDER = ["passport_visa", "exam", "document"];
+const ORDER = ["cards", "kyc", "passport_visa", "exam", "document"];
 
 export function Home() {
   const [specs, setSpecs] = useState<Spec[] | null>(null);
@@ -27,10 +27,11 @@ export function Home() {
   return (
     <Shell>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold leading-tight sm:text-3xl">Photos and documents that meet the official spec</h1>
+        <h1 className="text-2xl font-bold leading-tight sm:text-3xl">KYC and official photos and documents, right the first time</h1>
         <p className="mt-2 text-muted">
-          Pick what you need, upload one file, and see the check result before you pay. Every file is measured
-          against the rule: pixels, KB and format.
+          A 3:4 selfie for a card or loan app, a CKYC photo, a colour PAN card image, a bank statement PDF, or a
+          passport photo. Upload one file and see the check result before you pay. Every file is measured against
+          the rule: pixels, shape, KB and format.
         </p>
       </div>
 
@@ -51,7 +52,7 @@ export function Home() {
       <label className="mb-5 block">
         <span className="sr-only">Search</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Search: India passport, UK, certificate…"
+          placeholder="Search: KYC selfie, PAN card, bank statement, passport…"
           className="w-full rounded-xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-brand-2" />
       </label>
 
@@ -75,7 +76,7 @@ export function Home() {
                   <span className="mt-3 flex flex-wrap gap-1.5">
                     {s.check_only && <Badge tone="warn">Check only</Badge>}
                     {s.status === "verified" && <Badge tone="ok">Rule checked {s.checked_on}</Badge>}
-                    {s.status === "our_rule" && <Badge tone="muted">Our A4 rule</Badge>}
+                    {s.status === "our_rule" && <Badge tone="muted">{s.output.page === "A4" ? "Our A4 rule" : "Our rule"}</Badge>}
                   </span>
                 </Link>
               </li>

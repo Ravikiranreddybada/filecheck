@@ -8,6 +8,7 @@ export type FormField = {
   required?: boolean;
   max_length?: number;
   options?: (string | number)[];
+  option_labels?: Record<string, string>; // what the customer reads for each option
   default?: string | number;
 };
 
@@ -15,10 +16,12 @@ export type OutputRule = {
   format?: string;
   width?: number;
   height?: number;
+  min_width?: number;
   max_width?: number;
   min_kb?: number;
   max_kb?: number;
   page?: string;
+  min_side?: number; // card photo: the short side at least this many px
 };
 
 export type Spec = {
@@ -26,7 +29,7 @@ export type Spec = {
   name: string;
   category: "passport_visa" | "exam" | "document" | string;
   country: string;
-  kind: "photo" | "signature" | "document";
+  kind: "photo" | "signature" | "document" | "image";
   price_paise: number;
   status: string;
   checked_on: string;
@@ -34,10 +37,16 @@ export type Spec = {
   accept: string[];
   output: OutputRule;
   check_only: boolean;
+  payment_card?: boolean; // a card photo for a card check: digits masked, original deleted at once
   form_fields: FormField[];
 };
 
-export type Sample = { code: string; title: string; for: string; expect: "pass" | "fail" | "weak"; url: string };
+type Expect = "pass" | "fail" | "weak";
+export type Sample = {
+  code: string; title: string; for: string; expect: Expect; url: string;
+  specs?: string[] | null; // made for these specs only
+  expect_for?: Record<string, Expect>; // a different result for one spec
+};
 
 export type CheckRow = { stage: string; rule: string; passed: boolean; measured: string; message: string };
 

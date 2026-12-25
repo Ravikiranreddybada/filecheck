@@ -1,4 +1,4 @@
-"""Passport, visa, and exam photos (plan 7.6 step 4, rules R2 and R3).
+"""Passport, visa, exam and KYC photos (plan 7.6 step 4, rules R2 and R3).
 
 We only crop, resize, and compress. We never change a face or the background. A bad background,
 a small photo, or a tilted head means "take a new photo". We never enlarge.
@@ -222,9 +222,11 @@ def process(original: bytes, img: Image.Image, kind: str, rules: dict) -> Outcom
     win = (max(0, round(box[0] - bw)), max(0, round(box[1] - bh)),
            min(img.width, round(box[2] + bw)), box[3])
     win_head = Head(head.top - win[1], head.bottom - win[1], head.cx - win[0])
-    with timing.step("background"):
-        o.input_checks.append(_background(rgb[win[1]:win[3], win[0]:win[2]], win_head,
-                                          rules.get("background", "white")))
+    # A KYC selfie ("background": "any") is checked for the face only: lenders take any plain-enough scene.
+    if rules.get("background", "white") != "any":
+        with timing.step("background"):
+            o.input_checks.append(_background(rgb[win[1]:win[3], win[0]:win[2]], win_head,
+                                              rules.get("background", "white")))
     if not o.input_ok:
         return o
     with timing.step("resize"):

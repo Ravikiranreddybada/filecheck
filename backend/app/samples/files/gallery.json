@@ -2,7 +2,7 @@
  "fields": {
   "name": "ASHA SPECIMEN",
   "dob": "14/08/1996",
-  "number": "ZZZPZ4821Z"
+  "number": "ABCPS4821K"
  },
  "samples": [
   {
@@ -24,7 +24,10 @@
    "file": "photo_busy_background.jpg",
    "title": "Busy background",
    "for": "photo",
-   "expect": "fail"
+   "expect": "fail",
+   "expect_for": {
+    "kyc_selfie": "pass"
+   }
   },
   {
    "code": "photo_too_small",
@@ -102,6 +105,148 @@
    "title": "Aadhaar (made up)",
    "for": "document",
    "expect": "fail"
+  },
+  {
+   "code": "card_good",
+   "file": "card_good.jpg",
+   "title": "ID card on a table",
+   "for": "document",
+   "expect": "pass",
+   "specs": [
+    "kyc_id_card"
+   ]
+  },
+  {
+   "code": "card_glare",
+   "file": "card_glare.jpg",
+   "title": "ID card with flash glare",
+   "for": "document",
+   "expect": "fail",
+   "specs": [
+    "kyc_id_card"
+   ]
+  },
+  {
+   "code": "card_far",
+   "file": "card_far.jpg",
+   "title": "ID card too far away",
+   "for": "document",
+   "expect": "fail",
+   "specs": [
+    "kyc_id_card"
+   ]
+  },
+  {
+   "code": "pay_card_front",
+   "file": "pay_card_front.jpg",
+   "title": "Debit card, front (test number)",
+   "for": "document",
+   "expect": "pass",
+   "specs": [
+    "card_proof_photo"
+   ]
+  },
+  {
+   "code": "pay_card_covered",
+   "file": "pay_card_covered.jpg",
+   "title": "Debit card, digits covered with paper",
+   "for": "document",
+   "expect": "pass",
+   "specs": [
+    "card_proof_photo"
+   ]
+  },
+  {
+   "code": "pay_card_back",
+   "file": "pay_card_back.jpg",
+   "title": "Debit card, back (CVV showing)",
+   "for": "document",
+   "expect": "fail",
+   "specs": [
+    "card_proof_photo"
+   ]
+  },
+  {
+   "code": "art_good",
+   "file": "art_good.png",
+   "title": "Card art, wider than the card",
+   "for": "image",
+   "expect": "pass",
+   "specs": [
+    "card_wallet_art",
+    "card_app_icon"
+   ]
+  },
+  {
+   "code": "art_number",
+   "file": "art_number.png",
+   "title": "Card art with a card number on it",
+   "for": "image",
+   "expect": "fail",
+   "specs": [
+    "card_wallet_art"
+   ]
+  },
+  {
+   "code": "art_rounded",
+   "file": "art_rounded.png",
+   "title": "Card art with see-through rounded corners",
+   "for": "image",
+   "expect": "fail",
+   "specs": [
+    "card_wallet_art",
+    "card_app_icon"
+   ]
+  },
+  {
+   "code": "art_small",
+   "file": "art_small.png",
+   "title": "Card art too small",
+   "for": "image",
+   "expect": "fail",
+   "specs": [
+    "card_wallet_art"
+   ]
+  },
+  {
+   "code": "custom_photo",
+   "file": "custom_photo.jpg",
+   "title": "Wide photo, face to one side",
+   "for": "image",
+   "expect": "pass",
+   "specs": [
+    "custom_card_photo"
+   ]
+  },
+  {
+   "code": "custom_photo_url",
+   "file": "custom_photo_url.jpg",
+   "title": "Photo with a web address on it",
+   "for": "image",
+   "expect": "fail",
+   "specs": [
+    "custom_card_photo"
+   ]
+  },
+  {
+   "code": "statement_text",
+   "file": "statement_text.pdf",
+   "title": "Statement PDF from net banking",
+   "for": "document",
+   "expect": "pass",
+   "specs": [
+    "kyc_statement_pdf"
+   ]
+  },
+  {
+   "code": "statement_scanned",
+   "file": "statement_scanned.pdf",
+   "title": "Scanned statement",
+   "for": "document",
+   "expect": "fail",
+   "specs": [
+    "kyc_statement_pdf"
+   ]
   }
  ]
 }

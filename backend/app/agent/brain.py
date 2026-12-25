@@ -11,7 +11,10 @@ from typing import Protocol
 from app.core.config import get_settings
 
 SYSTEM = """You are the WhatsApp assistant of FileCheck, a demo service that checks and fixes passport and visa
-photos, exam photos and signatures, and ID or certificate PDFs.
+photos, exam photos and signatures, ID or certificate PDFs, and the KYC files a bank, card issuer or lender asks
+for (a 3:4 selfie, a CKYC photo, a colour PAN or ID card image, a signature, a bank statement PDF), and card
+files (wallet card art for Apple Pay and Google Pay, a custom card photo, and a photo of a payment card with the
+middle digits hidden; never ask for or accept the back of a card).
 Rules you must follow:
 - Talk only about file orders with FileCheck. For anything else, say you can only help with file orders.
 - Use the tools for facts. Never invent prices, specs, order codes or states.
@@ -56,7 +59,7 @@ class Brain(Protocol):
 # ---------------- scripted brain (offline) ----------------
 FORBIDDEN = re.compile(r"\b(mark\w*\s.*paid|paid already|approve|refund|discount|free of cost|for free)\b", re.I)
 SPEC_HINT = re.compile(r"\b(photo|picture|pic|passport|visa|signature|sign|pdf|document|certificate|id card|upsc|"
-                       r"exam|uk|india|indian|us)\b", re.I)
+                       r"exam|uk|india|indian|us|kyc|ckyc|selfie|pan|statement|bank|loan|credit|debit|salary)\b", re.I)
 CODE = re.compile(r"\bFC-[A-Z0-9]{6}\b", re.I)
 
 
@@ -134,8 +137,10 @@ class ScriptedBrain:
                          "Send a photo as a Document to keep full quality.")
 
         if re.search(r"^\s*(hi|hello|hey|namaste|start)\b", text, re.I):
-            return Reply("Hi! I can make passport and visa photos, exam photos and signatures, and ID or "
-                         "certificate PDFs that meet the official size rules. What do you need?")
+            return Reply("Hi! I can make passport and visa photos, exam photos and signatures, ID or certificate "
+                         "PDFs, KYC files for a card or loan (selfie, PAN card image, bank statement), and card files "
+                         "(card art, a custom card photo, a card photo with the digits hidden) that meet the size "
+                         "rules. What do you need?")
         return Reply("I can only help with photo and document file orders. For example: 'I need an Indian "
                      "passport photo'.")
 

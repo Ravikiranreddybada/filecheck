@@ -16,8 +16,12 @@ RULES = {s["code"]: s["rules"] for s in SEED}
 SPEC_OF_SAMPLE = {"signature_three": "upsc_signature"}  # the UPSC rule wants three signatures
 
 
+def spec_of(sample: dict) -> str:
+    return (sample.get("specs") or [None])[0] or SPEC_OF_SAMPLE.get(sample["code"]) or SPEC_FOR[sample["for"]]
+
+
 def run(sample: dict, spec_code: str | None = None, options: dict | None = None):
-    rules = RULES[spec_code or SPEC_OF_SAMPLE.get(sample["code"]) or SPEC_FOR[sample["for"]]]
+    rules = RULES[spec_code or spec_of(sample)]
     opts = options if options is not None else ({"size_limit_kb": 200} if sample["for"] == "document" else {})
     return pipeline.process(sample["for"], rules, (SAMPLES / sample["file"]).read_bytes(), opts, is_sample=True)
 
@@ -35,6 +39,13 @@ def test_sample_gives_its_expected_result(sample):
     else:
         assert o.input_ok, [c for c in o.input_checks if not c.passed]
         assert o.output_ok, [c for c in o.output_checks if not c.passed]
+
+
+@pytest.mark.parametrize(("sample", "spec"), [(s, spec) for s in GALLERY for spec in s.get("expect_for", {})],
+                         ids=[f"{s['code']}-{spec}" for s in GALLERY for spec in s.get("expect_for", {})])
+def test_sample_gives_its_other_result_for_one_spec(sample, spec):
+    o = run(sample, spec)
+    assert o.output_ok == (sample["expect_for"][spec] == "pass"), [c for c in o.input_checks if not c.passed]
 
 
 @pytest.mark.parametrize("code", ["photo_good", "photo_good_heic"])

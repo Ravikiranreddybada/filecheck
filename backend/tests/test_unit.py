@@ -167,6 +167,13 @@ def test_prod_refuses_blank_secrets():
         s.check_safe()
 
 
+@pytest.mark.parametrize("given", ["postgres://u:p@h:5432/d", "postgresql://u:p@h:5432/d",
+                                   "postgresql+psycopg://u:p@h:5432/d"])
+def test_database_url_gets_psycopg_driver(given):
+    """Render hands out postgres:// URLs (render.yaml); SQLAlchemy needs the psycopg driver named."""
+    assert Settings(database_url=given).database_url == "postgresql+psycopg://u:p@h:5432/d"
+
+
 def test_prod_refuses_live_razorpay_keys():
     s = Settings(env="prod", secret_key="x" * 40, pii_key=Settings().pii_key.replace("A", "B"),
                  agent_token_secret="y" * 40, razorpay_webhook_secret="w" * 20, whatsapp_app_secret="a" * 20,

@@ -116,7 +116,7 @@ export function ItemCard({ order, item, token, canRemove, onOrder, step, focus }
               progress={up.progress} onCancel={up.cancel}
               label={item.state === "needs_customer" ? "Upload a new file" : undefined}
               onFile={(f) => run(() => up.send(order.id, token, item.id, f, item.spec))} />
-            <SampleGallery kind={item.spec.kind} disabled={busy}
+            <SampleGallery kind={item.spec.kind} spec={item.spec.code} disabled={busy}
               onPick={(c) => run(() => sendSample(order.id, token, item.id, c))} />
           </div>
         )}

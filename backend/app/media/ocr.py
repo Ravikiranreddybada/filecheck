@@ -13,6 +13,9 @@ from app.core.config import get_settings
 class Line:
     text: str
     score: float
+    # The line's four corners (top-left, top-right, bottom-right, bottom-left) in the image read, when the
+    # engine gives them. Masking a card number needs them; field reading does not.
+    box: tuple[tuple[float, float], ...] | None = None
 
 
 class OcrEngine(Protocol):
@@ -31,7 +34,9 @@ class RapidOcrEngine:
     def read(self, bgr: np.ndarray) -> list[Line]:
         with self._lock:
             r = self._ocr(bgr)
-        return [Line(t, float(s)) for t, s in zip(r.txts or (), r.scores or (), strict=False)]
+        boxes = r.boxes if r.boxes is not None else [None] * len(r.txts or ())
+        return [Line(t, float(s), None if b is None else tuple((float(x), float(y)) for x, y in b))
+                for t, s, b in zip(r.txts or (), r.scores or (), boxes, strict=False)]
 
 
 _engine: OcrEngine | None = None

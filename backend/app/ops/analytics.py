@@ -130,7 +130,7 @@ def shadow_compare(decisions: dict[str, list[Decision]]) -> dict:
 
 # The order the file-check steps run in (app/jobs/tasks.py, app/media/pipeline.py). Unknown names go last.
 PROCESS_STEPS = ["queue_wait", "read", "decode", "face", "background", "resize", "encode", "preview", "measure",
-                 "signature", "document", "pipeline"]
+                 "signature", "document", "artwork", "pipeline"]
 
 
 def processing_ms(items) -> dict[str, dict]:

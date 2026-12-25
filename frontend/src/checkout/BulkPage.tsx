@@ -9,9 +9,11 @@ import { rememberOrder } from "../order/recent";
 const MAX_ROWS = 50;
 
 function template(specs: Spec[]): string {
-  const photo = specs.find((s) => s.kind === "photo")?.code ?? "in_passport_photo";
-  const sig = specs.find((s) => s.kind === "signature")?.code ?? "in_passport_signature";
-  const doc = specs.find((s) => s.kind === "document");
+  const pick = (kind: string, prefer: string) =>
+    specs.find((s) => s.code === prefer) ?? specs.find((s) => s.kind === kind);
+  const photo = pick("photo", "in_passport_photo")?.code ?? "in_passport_photo";
+  const sig = pick("signature", "in_passport_signature")?.code ?? "in_passport_signature";
+  const doc = pick("document", "id_certificate_pdf");
   const rows = [["file", "spec", "name", "size_limit_kb"], ["asha_photo.jpg", photo, "Asha", ""],
     ["asha_sign.jpg", sig, "Asha", ""]];
   if (doc) rows.push(["ravi_marksheet.pdf", doc.code, "Ravi", "200"]);

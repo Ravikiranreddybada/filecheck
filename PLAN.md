@@ -57,6 +57,7 @@ These rules change the design. Do not skip them.
 | R10 | UIDAI guidance says a stored Aadhaar copy must be masked. ([UIDAI](https://www.uidai.gov.in/images/DosandDon_ts_for_Offline_Verification_Seeking_entities.pdf)) | V1 and V2 detect Aadhaar on our server, reject it, and delete the file. Masking is in V3. |
 | R11 | SSC reportedly takes the photo live in its own form. | SSC is signature only. |
 | R12 | Oracle can take back a server if CPU, network, and memory all stay under 20% for 7 days. ([Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)) | Measure memory with the OCR model loaded. If all containers together stay above 2.4 GB of 12 GB, we are safe. OCR alone uses only about 250 MB, so this is **not** sure. Keep the laptop backup ready. |
+| R13 | PCI DSS lets a business show or keep at most the first 6 and last 4 digits of a card number. ([PCI SSC](https://blog.pcisecuritystandards.org/8-digit-bins-and-pci-dss-what-you-need-to-know)) | A photo of a payment card: we refuse the back (CVV), mask the middle digits (or check the customer covered them), read the result again, and delete the original at once, pass or fail. Only the masked copy is kept, so staff cannot redo it. The card and KYC research notes are kept off the public repo. |
 
 ### 1.4 Open risks: test these on days 1 and 2
 
@@ -154,7 +155,9 @@ Build each item only when its trigger is true. The trigger numbers are my starti
 | Hindi, Telugu, and voice notes | 20% of chats are not in English | Speech-to-text step, translated messages, new agent tests |
 | Partner API and agent accounts | 3 partners ask for it | Tenants, API keys, limits, prepaid balance, signed webhooks |
 | White-label pages | 1 partner pays for it | Theme and domain for each tenant |
-| Aadhaar masking | Clear demand, and legal advice | Mask the first 8 digits, check it, delete the original at once |
+| Aadhaar masking | Clear demand, and legal advice | Mask the first 8 digits (RBI, IRDAI and UIDAI ask for it) and the QR code, check it, delete the original at once. The card-number masking in `numbers.py` is the pattern |
+| Dispute evidence bundle | A merchant or fintech asks for it | Many files into one PDF within the network limit (Stripe: 4.5 MB in all, under 50 pages, 19 for Mastercard). Needs one output from many files |
+| Issuer logo and proof of address | A card issuer asks for it | Logo: 1372 × 283 px PNG that keeps transparency. Proof of address: a date check (3 months at most) |
 | More countries | A market has 100 requests | Second payment provider, local privacy rules |
 | Spec change watcher | More than 30 specs | A job checks each source page and asks staff to review changes |
 | Self-tuning score | 5,000 staff decisions saved | A model trained on those decisions, tested before use |
@@ -177,6 +180,26 @@ A spec is a database record, not code. Each has a source link, a check date, and
 | UPSC signature | JPG, 20 to 100 KB, 350 to 500 px, **three** signatures one below the other, black ink, plain white paper (same document) | Crop, resize, compress | **Needs one check**, same reason |
 | SSC signature | JPEG, 10 to 20 KB. Sources disagree on 6×2 cm or 4×2 cm. | Crop, resize, compress | **Unverified.** Off until we read the official notice. |
 | ID and certificate PDF | Our own rule: A4, one PDF, customer picks the limit (100, 200, or 500 KB, or 1 MB) | Straighten, clean, compress | **Our rule**, so no official source. For PAN and marksheets. No Aadhaar. |
+
+**Banking and KYC** (category `kyc`, for lender and card apps). Every rule and source is in `backend/app/specs/catalog.py`.
+
+| Spec | Rules | Allowed changes | Status |
+|---|---|---|---|
+| KYC selfie | 900×1200 px (3:4), 60 to 500 KB, any plain-enough wall | Crop, resize, compress | Our rule |
+| CKYC photo | 200×230 px, 20 to 50 KB ([CERSAI](https://www.sebi.gov.in/sebi_data/commondocs/21072016_Annex3_p.pdf)) | Crop, resize, compress | **Verified 2026-12-25** |
+| PAN photo and signature (Protean) | 197×276 and 354×157 px, up to 50 KB | Crop, resize, compress | **Needs one check** (only third-party pages). Not for sale |
+| Signature for a card or bank form | Up to 600 px wide, 5 to 50 KB | Crop, clean, compress | Our rule |
+| PAN or ID card image | Colour JPEG of the card alone, flattened, 800 to 1600 px wide, quality 80+ ([HyperVerge](https://github.com/hyperverge/kyc-india-rest-api#input-image-constraints)). The PAN's own letters are checked; a mismatch goes to a person. No Aadhaar (R10) | Crop, straighten, compress | Our rule |
+| Bank statement PDF | Check only: no password, real text on every page, under the lender's limit. The same bytes come back | None | Our rule |
+
+**Card issuers and fintechs** (category `cards`). Each file has its own shape. The research notes are kept off the public repo.
+
+| Spec | Rules | Allowed changes | Status |
+|---|---|---|---|
+| Wallet card art (Apple Pay, Google Pay) | 1536×969 px PNG (ID-1, 1.586:1), RGB, no transparency, under 3 MB, no card number, name or expiry ([Lithic](https://docs.lithic.com/docs/about-digital-wallets), Visa, Mastercard) | Smart crop, resize | **Verified 2026-12-25** |
+| App icon for card art | 100×100 px PNG, no transparency | Smart crop, resize | **Verified 2026-12-25** |
+| Custom card photo | Card shape, at least 840 px on the short side, 50 KB to 10 MB, no phone numbers, web or email addresses ([Wells Fargo](https://www.wellsfargo.com/help/credit-cards/card-design-studio-faqs/)) | Smart crop (faces kept whole), shrink, compress | Our rule |
+| Photo of your card (card check) | Front only, first 6 and last 4 digits at most, 800 to 1600 px wide JPEG. We mask, or check the customer covered the digits (R13) | Crop, straighten, mask, compress | Our rule |
 
 If a photo is too small, we ask for a new one. We never enlarge it.
 
@@ -252,6 +275,10 @@ The same Docker Compose file runs on the Mac. A free tunnel gives a public addre
 3. Change the webhook address in Meta and Razorpay.
 
 Write this as a one-page guide, and practise it once before the demo.
+
+### 5.3a Free web demo (Vercel + Render)
+
+For a public demo link with no server to run: the React site on Vercel, and the backend on Render's free plan from `render.yaml`. Vercel proxies `/api/*` to Render (`frontend/vercel.json`), so the browser sees one site and the cookies and CSRF check work unchanged. Render's free plan has no background workers or disks, so `python -m app.cli serve-all` runs the API, the 3 workers and the scheduler in one process, and `seed` makes the ops users from environment values. Limits: it sleeps after 15 idle minutes, files are lost on restart, there's 512 MB of memory, and the free Postgres expires after 30 days. It's for showing the product, not for real orders: those stay on the Compose server (5.1).
 
 ### 5.4 V3 scale plan
 
@@ -415,7 +442,8 @@ The browser "success" message never marks an order as paid.
 2. Read HEIC, fix rotation, and convert to sRGB. For UK, convert the format only.
 3. Look for Aadhaar in documents. If found, reject and delete.
 4. **Photo:** find one face, check size, position, eyes, blur, light, and background. Crop and resize if the spec allows it.
-5. **Document:** straighten, clean, run OCR, read fields.
+5. **Document:** straighten, clean, run OCR, read fields. **Card image** (ID card, payment card): find the card, flatten it, check glare and blur. A payment card also gets its number read (Luhn) and masked, and its original deleted (R13).
+5a. **Card art** (spec kind `image`): refuse transparency, smart-crop to the exact shape (faces first, then detail), refuse card numbers, expiry dates or personal text, then PNG or JPEG.
 6. Weak result and `is_sample` is true: ask Gemini. Weak result on any other file: mark it for staff review after payment.
 7. Compress: search for the highest JPEG quality that fits the KB range.
 8. Remove hidden data, such as location.
@@ -511,6 +539,7 @@ The SLA clock stops while we wait for the customer.
 | Server | Only ports 80, 443, and SSH with keys. Automatic security updates. |
 | Consent | Clear notice before upload: what we take, why, and when we delete it |
 | Delete | Automatic (section 6.1), or "Delete my files now". Each backup is deleted 7 days after it is made. |
+| Card numbers | We never keep a full card number. The original card photo is deleted as soon as it is checked (R13), and a masked file that still shows a full number is never delivered. |
 | Sample gallery | Made-up people and documents only, each document marked SPECIMEN. No real person's file goes in the gallery or the public code. |
 | Children | The upload notice says adults only. Real use needs parent consent, because school and passport photos include children. |
 

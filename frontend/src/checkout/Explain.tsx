@@ -23,6 +23,8 @@ export function HowItWorks() {
 const FAQ: [string, string][] = [
   ["How long does it take?", "The check takes a few seconds after the upload. After payment, a staff member checks the result, usually within 30 minutes, and you get the download link."],
   ["Do you change my face or background?", "Never on a passport or visa photo. We only crop, resize and compress to the official size. If the background is wrong, we ask for a new photo. For the UK we change the format only."],
+  ["Is this enough for my bank's KYC?", "We make the file meet the size and shape the bank or lender asks for, so their upload does not refuse it. The lender still does its own checks: the live selfie and face match in its app, and the PAN check. We do not take Aadhaar files; lenders take Aadhaar through OTP or offline XML."],
+  ["Why do you not shrink my bank statement?", "Lenders read statements with tools that need the original PDF from net banking. Squeezing it turns it into a picture and it gets refused. So we check it (no password, real text, under the lender's limit) and give back the same file."],
   ["What if my file fails?", "You see what to fix and can upload a new file for free before you pay. After payment, if staff find a problem, they ask for a new file or refund the item."],
   ["Can I upload an iPhone photo?", "Yes. HEIC photos are converted to JPG. Files can be up to 15 MB. Big photos are made smaller in your browser before they are sent, so the upload is quick."],
   ["How long do you keep my files?", "24 hours if the order is not paid, and 7 days after delivery. You can delete them at any time with “Delete my files now” on the order page."],

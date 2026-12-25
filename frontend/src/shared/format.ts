@@ -10,7 +10,9 @@ export function rupees(paise: number): string {
 export function outputLine(o: OutputRule): string {
   const parts: string[] = [];
   if (o.width && o.height) parts.push(`${o.width}×${o.height} px`);
+  else if (o.min_width && o.max_width && o.format === "JPEG") parts.push(`${o.min_width}–${o.max_width} px wide`);
   else if (o.max_width) parts.push(`up to ${o.max_width} px wide`);
+  else if (o.min_side) parts.push(`card shape, at least ${o.min_side} px`);
   if (o.page) parts.push(o.page);
   if (o.format) parts.push(o.format === "JPEG" ? "JPG" : o.format);
   if (o.max_kb) parts.push(o.min_kb && o.min_kb > 1 ? `${o.min_kb}–${o.max_kb} KB` : `up to ${o.max_kb} KB`);
@@ -18,12 +20,16 @@ export function outputLine(o: OutputRule): string {
 }
 
 export const CATEGORY_NAMES: Record<string, string> = {
+  cards: "Card issuers and fintechs: card art, card photos",
+  kyc: "Banking and KYC: cards, loans, fintech apps",
   passport_visa: "Passport and visa",
   exam: "Exam forms",
   document: "ID and certificate PDFs",
 };
 
-export const KIND_NOUN: Record<string, string> = { photo: "photo", signature: "signature", document: "document" };
+export const KIND_NOUN: Record<string, string> = {
+  photo: "photo", signature: "signature", document: "document", image: "image",
+};
 
 export function acceptAttr(accept: string[]): string {
   const map: Record<string, string> = {

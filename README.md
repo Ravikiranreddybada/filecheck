@@ -1,36 +1,116 @@
 # FileCheck
 
-A customer in India uploads a photo or document on the web or WhatsApp, pays, and gets back a file that meets a strict official spec. Examples: an India passport photo, a UPSC signature, a certificate PDF under 200 KB.
+**Upload a photo or document, and get back a file that passes a strict official spec, first time.**
 
-This is a demo and portfolio project. Payments are in **test mode** and no real money moves. Don't upload real personal documents.
+A customer in India uploads a photo or document on the web or on WhatsApp, pays, and gets back a file that meets an exact official rule: an India passport photo, a UPSC signature, a certificate PDF under 200 KB, a KYC selfie, a PAN card image. The check runs at once and says exactly what to fix ("face too small", "glare on the card", "file is 312 KB, limit is 200 KB"), before anyone pays.
 
-- The plan, decisions and risks: [PLAN.md](PLAN.md)
-- How auto-approve decides, and how far to trust it: [docs/auto-approve.md](docs/auto-approve.md)
-- Design changes beyond the plan: [docs/design.md](docs/design.md)
-- Upload flow, big-photo speed and scale (built, with measured results): [docs/plan-ui-speed.md](docs/plan-ui-speed.md)
-- PhotoAiD flow and APIs, as measured: [docs/research/photoaid/README.md](docs/research/photoaid/README.md)
+> **This is a demo and portfolio project.** Payments are in **test mode**, and no real money moves. Don't upload real personal documents.
 
-## What works
+<p align="center">
+  <img src="docs/ui-screens/desktop-1-home.png" alt="FileCheck home page: pick a spec and upload" width="62%">
+  &nbsp;
+  <img src="docs/ui-screens/phone-4-result.png" alt="The check result on a phone" width="22%">
+</p>
 
-**V1**
-- Spec list, and an upload with an instant check that says exactly what to fix.
+## Live demo
+
+| | Address |
+|---|---|
+| Shop | https://filecheck.vercel.app |
+| Ops dashboard | https://filecheck.vercel.app/ops (login `demo@example.com` / `demo-pass-123`) |
+| API health | https://filecheck-api.onrender.com/api/healthz |
+
+The demo backend runs on Render's free plan. **It sleeps after 15 minutes without visitors, so the first page can take about a minute to load.** Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
+
+## Contents
+
+- [What it does](#what-it-does)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Run it on a laptop](#run-it-on-a-laptop)
+- [Tests](#tests)
+- [Command line](#command-line)
+- [Deploy](#deploy)
+- [Project layout](#project-layout)
+- [Further reading](#further-reading)
+
+## What it does
+
+### V1: one file, start to finish
+
+- A spec list, and an upload with an instant check that says exactly what to fix.
 - A watermarked preview, field confirmation for documents, and a test payment.
-- A full WhatsApp order with an AI agent working through MCP tools.
-- The staff review queue, a private download link for 7 days, automatic file deletion, and SLA alerts to Telegram.
+- A full WhatsApp order with an AI agent working through MCP tools. The AI suggests, but code decides: it can't take money, approve a file or change an order's state.
+- A staff review queue, a private download link that works for 7 days, automatic file deletion, and SLA alerts to Telegram.
 
-**V2**
+### V2: automation and scale
 
 | Feature | Where |
 |---|---|
 | Auto-approve: hard checks first, then a score and a limit | Ops → Auto-approve |
-| Shadow mode: record what the system would do; staff still decide | Ops → Auto-approve, compared in Ops → Analytics |
-| Random 10% audit of auto-approved files | Ops → Auto-approve → Open audits |
+| Shadow mode: record what the system would do while staff still decide | Ops → Auto-approve, compared in Ops → Analytics |
+| A random 10% audit of auto-approved files | Ops → Auto-approve → Open audits |
 | Analytics: orders per day, channel split, time per step, share with no human work, why files failed, late items | Ops → Analytics |
-| SLA report: a daily summary to Telegram, and a per-item CSV | Ops → Analytics → Download SLA CSV, or `python -m app.cli report` |
+| SLA report: a daily summary to Telegram, plus a per-item CSV | Ops → Analytics → Download SLA CSV, or `python -m app.cli report` |
 | Family order: many people and files, one payment | Order page → "Add another person or file" |
-| Bulk order: one CSV and many files. Bad rows are listed; good rows go on | `/bulk` (linked from the home page) |
-| Part failure: one bad file does not stop the others; the customer replaces only that file | Order page |
+| Bulk order: one CSV and many files. Bad rows are listed and good rows go ahead | `/bulk` (linked from the home page) |
+| Part failure: one bad file doesn't stop the others, and the customer replaces only that file | Order page |
 | ZIP result: one private link to a ZIP with clear file names (`01_Asha_in_passport_photo.jpg`) | Order page, once every file is delivered |
+
+### Banking, KYC and card files
+
+Each file type has its own fixed shape, and each spec crops to its own:
+
+| File | Shape | What we do |
+|---|---|---|
+| KYC selfie, CKYC photo, bank signature | 3:4, 200×230 px, up to 600 px wide | Crop, resize and compress to the lender's numbers |
+| PAN or ID card image | ID-1 card shape (1.586:1), colour, 800 to 1600 px wide | Find the card, flatten it, check glare and blur, read the fields, check the PAN's own letters. No Aadhaar |
+| Bank statement PDF | The original | Check only: no password, real text, under the limit. The same bytes come back |
+| Wallet card art (Apple Pay, Google Pay) | 1536×969 px PNG | Smart crop (faces first, then detail). Refuse transparency, card numbers or expiry dates. Never enlarge |
+| App icon for card art | 100×100 px PNG | Smart crop, no transparency |
+| Custom card photo | Card shape, 840 px or more | Smart crop that keeps faces whole. Refuse phone numbers and web or email addresses |
+| Photo of your card (card check) | Card shape JPEG | Refuse the back, read the number (Luhn), mask all but the first 6 and last 4 digits, read it again, and delete the original at once (PCI DSS, rule R13 in [PLAN.md](PLAN.md)) |
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser, phone or desktop] --> WEB[React site]
+  WA[WhatsApp] --> API
+  RZ[Razorpay test mode] --> API
+  WEB -->|/api| API[FastAPI: orders, webhooks, ops, live updates]
+  API --> PG[(Postgres: data, job queue, rate limits)]
+  PG -. LISTEN/NOTIFY .-> API
+  API --> FS[(Private files: disk or S3)]
+  PG --> WI[Instant worker: one customer's upload]
+  PG --> WM[Media worker: bulk, re-runs, delivery]
+  PG --> AG[Agent worker]
+  WI --> FS
+  WM --> FS
+  AG --> MCP[MCP tools] --> API
+  AG --> LLM[Gemini, or a scripted stand-in]
+  API --> TG[Telegram alerts]
+```
+
+1. **One order service.** Web, WhatsApp and ops all use the same rules. No channel has logic of its own.
+2. **Webhooks answer fast.** Check the signature, save the event, return 200, then do the work in a job.
+3. **The job queue is Postgres itself** (`FOR UPDATE SKIP LOCKED`). A job saves in the same transaction as the change it belongs to, and there's no Redis to run.
+4. **Every outside service sits behind an interface.** Payments, WhatsApp, the LLM, alerts and file storage each have a `fake` or offline version, so the whole app runs with no accounts at all.
+5. **Private by default.** Personal fields are encrypted (Fernet), files are never public, and originals are deleted on a timer.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| Web | React 19, Vite, TypeScript, Tailwind |
+| API | FastAPI, Pydantic, SQLAlchemy 2, Alembic |
+| Database and queue | Postgres 17 (data, job queue, shared rate limits, live updates over LISTEN/NOTIFY) |
+| Images | Pillow, pillow-heif (iPhone HEIC), OpenCV |
+| Faces and OCR | MediaPipe, RapidOCR on ONNX Runtime |
+| PDF | img2pdf, pikepdf, pypdfium2 |
+| Agent | Official MCP Python SDK, Gemini (or a scripted LLM offline) |
+| Tests | pytest (real Postgres, golden files), Vitest, Playwright |
+| Hosting | Docker Compose plus Caddy on one server, or Vercel plus Render for the free demo |
 
 ## Run it on a laptop
 
@@ -58,8 +138,6 @@ npm install
 npm run dev                          # http://127.0.0.1:5173
 ```
 
-Open these pages:
-
 | Page | Address |
 |---|---|
 | Shop | http://127.0.0.1:5173 |
@@ -68,13 +146,11 @@ Open these pages:
 | Ops dashboard | http://127.0.0.1:5173/ops |
 | API docs | http://127.0.0.1:8100/api/docs |
 
-**Demo login:** `demo@example.com` / `demo-pass-123`. The demo role sees and acts on sample orders only.
-
-Run only one `app.cli dev` against a database. Each one runs its own workers on the shared job queue. An old process still running older code will pick up jobs too.
+Run only one `app.cli dev` against a database. Each one runs its own workers on the shared job queue, and an old process still running older code will pick up jobs too.
 
 ### Bulk order CSV
 
-There is one row per file. The header row is required, and the column names are not case-sensitive. A bulk order takes up to 50 rows.
+There's one row per file. The header row is required, and column names aren't case-sensitive. A bulk order takes up to 50 rows.
 
 ```csv
 file,spec,name,size_limit_kb
@@ -86,7 +162,7 @@ ravi_marksheet.pdf,id_certificate_pdf,Ravi,200
 | Column | Required | Meaning |
 |---|---|---|
 | `file` | yes | The file's name, as uploaded with the CSV |
-| `spec` | yes | A spec code; the `/bulk` page lists them |
+| `spec` | yes | A spec code. The `/bulk` page lists them |
 | `name` | no | Whose file it is (first name only) |
 | other columns | no | Any spec form option, such as `size_limit_kb` for document PDFs |
 
@@ -96,11 +172,11 @@ A row with a missing file, an unknown spec or an unreadable file is listed with 
 
 ```bash
 cd backend && uv run pytest -q                 # unit, integration (real Postgres), golden files, agent set, V2
-cd frontend && npm test                        # unit (needs Node 22 or newer: jsdom does not run on Node 20)
+cd frontend && npm test                        # unit (needs Node 22 or newer: jsdom doesn't run on Node 20)
 cd frontend && npm run e2e                     # Playwright, phone and desktop sizes; needs the API and ops users above
 ```
 
-To run the end-to-end tests next to a Vite server that is already on port 5173, start a second one and point Playwright at it:
+To run the end-to-end tests next to a Vite server that's already on port 5173, start a second one and point Playwright at it:
 
 ```bash
 API_URL=http://127.0.0.1:8100 npx vite --port 5174 --strictPort --bypass-lock
@@ -113,10 +189,11 @@ Run each from `backend/` as `uv run python -m app.cli <command>`.
 
 | Command | What it does |
 |---|---|
-| `migrate` / `seed` | Create or update the tables; add the seed specs |
+| `migrate` / `seed` | Create or update the tables. Add the seed specs, plus ops users named in `SEED_DEMO_PASSWORD` or `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (safe to repeat) |
 | `create-user EMAIL ROLE` | Make an ops user (`operator`, `admin` or `demo`) |
-| `dev` | The API, the 3 workers and the scheduler in one process (laptop only) |
-| `worker instant\|media\|agent`, `scheduler` | The separate processes used in Docker. `instant`: one customer's upload; `media`: bulk rows, staff re-runs, delivery |
+| `dev` | The API, the 3 workers and the scheduler in one process, on 127.0.0.1 (laptop) |
+| `serve-all` | The same single process on `0.0.0.0:$PORT`, trusting proxy headers (Render free plan) |
+| `worker instant\|media\|agent`, `scheduler` | The separate processes used in Docker. `instant`: one customer's upload. `media`: bulk rows, staff re-runs, delivery |
 | `bench [--quick]` | Time each step of a file check on camera-sized photos (12 MP JPEG and HEIC, 48 MP JPEG) |
 | `calibrate [--apply]` | Choose the auto-approve limit on the labelled set ([docs/auto-approve.md](docs/auto-approve.md)) |
 | `report` | Send the daily SLA report now, and print its CSV |
@@ -124,17 +201,69 @@ Run each from `backend/` as `uv run python -m app.cli <command>`.
 
 ## Deploy
 
-See `infra/`. It has `docker-compose.yml` (Postgres, migrate, 2 copies of the API, workers, scheduler, and Caddy for HTTPS), `backup.sh` and `restore.sh`. More instant workers: `--scale worker-instant=N`. Files stay on a shared volume by default; to keep them in MinIO instead, set `STORAGE_BACKEND=s3` and the `S3_*` values (see `backend/.env.example`) and add `--profile s3`. Load test: `risk-tests/load_upload.py` (see [risk-tests/README.md](risk-tests/README.md)). Copy `backend/.env.example` to `infra/.env` and fill in every secret. With `ENV=prod`, the app refuses to start on a dev default secret or a live Razorpay key.
+There are two ways to deploy, depending on what you need.
 
-## Layout
+| | Free demo: Vercel + Render | Real use: one server |
+|---|---|---|
+| Files | [`frontend/vercel.json`](frontend/vercel.json), [`render.yaml`](render.yaml) | [`infra/docker-compose.yml`](infra/docker-compose.yml), [`infra/Caddyfile`](infra/Caddyfile) |
+| Cost | ₹0 | ₹0 on Oracle Always Free, or any VPS |
+| Processes | API, workers and scheduler in **one** process | 2 API copies, 3 worker kinds, scheduler, Caddy |
+| Files kept | Until the next restart | On a volume or in MinIO/S3, with backups |
+| Cold start | About a minute after 15 idle minutes | None |
+
+### Free demo: Vercel (frontend) + Render (backend)
+
+Vercel serves the static React site and proxies every `/api/*` request to Render. To the browser it's one site, so cookies and the CSRF check work with no CORS setup.
 
 ```text
-backend/app/   api, orders (service, states, auto-approve, calibrate), media, specs, payments,
-               whatsapp, agent, mcp, ops (auth, analytics), jobs, core
-backend/tests/
-frontend/src/  checkout (incl. bulk), order, ops (queue, analytics, auto-approve), shared
-infra/         docker-compose.yml (2 API copies, optional MinIO), Caddyfile, backup and restore scripts
-risk-tests/    account checks, server checks, the upload load test
-docs/          auto-approve, design notes, frontend research, speed plan and results, ui-screens/ (our own screens),
-               research/ (competitor captures; screenshots are not in Git)
+browser ──> filecheck.vercel.app ──/api/*──> filecheck-api.onrender.com ──> Render Postgres (free)
 ```
+
+**Backend on Render.** [`render.yaml`](render.yaml) is a Blueprint for one free Docker web service plus a free Postgres. On each start it runs `migrate`, `seed`, then `serve-all`.
+
+```bash
+render login
+render ea blueprints create --repo https://github.com/<you>/filecheck --branch main   # plans the first sync
+render ea blueprints approve <blueprint-id>   # asks for PII_KEY, PUBLIC_URL and the admin login
+```
+
+Make the `PII_KEY` with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and keep it safe. Without it, the encrypted fields can't be read. Render generates the other secrets itself.
+
+**Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
+
+Free-plan limits: the service sleeps after 15 minutes idle, has 512 MB of memory (the frontend shrinks photos before upload, so normal photos fit), files are lost on restart, and the free Postgres expires after 30 days.
+
+### Real use: one server with Docker Compose
+
+```bash
+cp backend/.env.example infra/.env    # fill in every secret: with ENV=prod the app refuses dev defaults or a live Razorpay key
+docker compose -f infra/docker-compose.yml up -d --build
+```
+
+This runs Postgres, a one-off migrate step, 2 copies of the API, the instant, media and agent workers, the scheduler, and Caddy for HTTPS. For more instant workers, use `--scale worker-instant=N`. Files stay on a shared volume. To keep them in MinIO instead, set `STORAGE_BACKEND=s3` and the `S3_*` values, then add `--profile s3`. Backups use `infra/backup.sh` and `infra/restore.sh`. The load test is [`risk-tests/load_upload.py`](risk-tests/README.md).
+
+## Project layout
+
+```text
+backend/
+  app/          api, orders (service, states, auto-approve, calibrate), media (photo, document, card, artwork,
+                statement, OCR, signature), specs, payments, whatsapp, agent, mcp, ops (auth, analytics), jobs, core
+  migrations/   Alembic
+  tests/        pytest: unit, integration, golden files, agent, speed
+frontend/
+  src/          checkout (incl. bulk), order, ops (queue, analytics, auto-approve), shared
+  e2e/          Playwright
+  vercel.json   Vercel build and /api proxy
+infra/          docker-compose.yml (2 API copies, optional MinIO), Caddyfile, backup and restore scripts
+risk-tests/     account checks, server checks, the upload load test
+docs/           auto-approve, design notes, frontend research, speed plan and results, ui-screens/
+render.yaml     Render Blueprint for the free demo backend
+PLAN.md         the full plan: decisions, risks, specs, architecture, states, security, schedule
+```
+
+## Further reading
+
+- [PLAN.md](PLAN.md): the plan, decisions and risks
+- [docs/auto-approve.md](docs/auto-approve.md): how auto-approve decides, and how far to trust it
+- [docs/design.md](docs/design.md): design changes beyond the plan
+- [docs/plan-ui-speed.md](docs/plan-ui-speed.md): the upload flow, big-photo speed and scale, with measured results

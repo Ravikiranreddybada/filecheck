@@ -329,6 +329,8 @@ def apply_outcome(db: Session, item_id: str, outcome, timings: dict | None = Non
 
     if outcome.delete_now:  # e.g. Aadhaar (rule R10): delete the original at once
         _delete_files(db, item, kinds=("original", "preview", "final"))
+    elif outcome.delete_original:  # a payment card photo (rule R13): keep only our masked copy
+        _delete_files(db, item, kinds=("original",))
     if not outcome.input_ok:
         item.reason, item.waiting_for = outcome.customer_fix, "file"
         move_item(db, item, "needs_customer", "system", outcome.customer_fix)
@@ -340,7 +342,7 @@ def apply_outcome(db: Session, item_id: str, outcome, timings: dict | None = Non
     item.needs_staff_check = outcome.weak or bool(outcome.staff_reason) or not outcome.output_ok
     if outcome.staff_reason or (outcome.output is not None and not outcome.output_ok):
         item.reason = outcome.staff_reason or "An output check failed. Staff will look at it."
-    if item.spec.kind == "document" and item.waiting_for != "confirmed":
+    if auto.needs_fields(item.spec) and item.waiting_for != "confirmed":
         item.waiting_for = "fields"
         item.reason = "Check the details we read from your document."
         move_item(db, item, "needs_customer", "system", "fields to confirm")
@@ -432,7 +434,9 @@ def mark_paid(db: Session, order_id: str, amount_paise: int, currency: str, acto
     for item in live_items(order):
         if item.state != "ready":
             continue
-        if current_file(db, item, "original") is None:  # deleted at expiry: ask again, no second payment
+        # Deleted at expiry: ask again, no second payment. A card photo has no original by design (rule R13),
+        # so its masked final file is what counts.
+        if current_file(db, item, "original") is None and current_file(db, item, "final") is None:
             item.reason, item.waiting_for = "Your earlier upload was deleted when the order expired.", "file"
             move_item(db, item, "needs_customer", actor, "file gone after expiry")
             notify.needs_new_upload(db, order, item)
@@ -519,7 +523,7 @@ def redo(db: Session, item_id: str, user_id: str) -> None:
         raise OrderError("Only an item in review with its original file can be done again.")
     db.add(Decision(item_id=item.id, action="redo", by_user=user_id))
     _delete_files(db, item, kinds=("preview", "final"))
-    item.waiting_for = "confirmed" if item.spec.kind == "document" else "nothing"
+    item.waiting_for = "confirmed" if auto.needs_fields(item.spec) else "nothing"
     move_item(db, item, "checking", f"ops:{user_id}", "redo")
     _sla(item, "check")
     enqueue(db, "process_item", {"item_id": item.id, "order_id": order.id})

@@ -19,5 +19,8 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 
-# Third-party site captures for internal research only. Never publish.
-docs/research/*/screens/
+# Competitor research stays on the owner's machine: the repo is public. Never publish.
+docs/research/
+
+# local run output
+*.log

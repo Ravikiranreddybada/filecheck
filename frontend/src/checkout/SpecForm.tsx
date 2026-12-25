@@ -17,7 +17,7 @@ export function SpecForm({ fields, values, onChange }: {
               onChange={(e) => onChange(f.name, e.target.value)} name={f.name}
               className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base">
               {(f.options ?? []).map((o) => (
-                <option key={String(o)} value={String(o)}>{f.name === "size_limit_kb" ? kbLabel(Number(o)) : String(o)}</option>
+                <option key={String(o)} value={String(o)}>{f.option_labels?.[String(o)] ?? (f.name === "size_limit_kb" ? kbLabel(Number(o)) : String(o))}</option>
               ))}
             </select>
           ) : (

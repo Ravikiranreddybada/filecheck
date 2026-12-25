@@ -59,7 +59,7 @@ def gallery() -> dict:
     return json.loads((SAMPLES / "gallery.json").read_text())
 
 
-MIME_BY_EXT = {"jpg": "image/jpeg", "pdf": "application/pdf", "heic": "image/heic"}
+MIME_BY_EXT = {"jpg": "image/jpeg", "png": "image/png", "pdf": "application/pdf", "heic": "image/heic"}
 
 
 # ---------------- specs and samples ----------------
@@ -68,13 +68,15 @@ def list_specs(db: Session = DB) -> list[dict]:
     return [{"code": s.code, "name": s.name, "category": s.category, "country": s.country, "kind": s.kind,
              "price_paise": s.price_paise, "status": s.status, "checked_on": s.checked_on, "source_url": s.source_url,
              "accept": s.rules.get("accept", []), "output": s.rules.get("output", {}),
-             "check_only": bool(s.rules.get("check_only")), "form_fields": s.form_fields}
+             "check_only": bool(s.rules.get("check_only")), "payment_card": bool(s.rules.get("payment_card")),
+             "form_fields": s.form_fields}
             for s in service.sellable_specs(db)]
 
 
 @router.get("/samples")
 def list_samples() -> list[dict]:
-    return [{k: s[k] for k in ("code", "title", "for", "expect")} | {"url": f"/api/samples/{s['code']}"}
+    return [{k: s[k] for k in ("code", "title", "for", "expect")}
+            | {"specs": s.get("specs"), "expect_for": s.get("expect_for", {}), "url": f"/api/samples/{s['code']}"}
             for s in gallery()["samples"]]
 
 
@@ -263,6 +265,8 @@ def use_sample(order_id: str, item_id: str, code: str, request: Request, token: 
     s = _sample(code)
     if s["for"] != item.spec.kind:
         raise HTTPException(422, f"This sample is a {s['for']}, but the item needs a {item.spec.kind}.")
+    if s.get("specs") and item.spec.code not in s["specs"]:
+        raise HTTPException(422, "This sample is made for another spec.")
     _run(service.upload, db, order, item, (SAMPLES / s["file"]).read_bytes(), True)
     return view(db, order)
 
@@ -495,5 +499,5 @@ def dev_file(outbox_id: int, db: Session = DB) -> Response:
     o = db.get(DevOutbox, outbox_id)
     if o is None or not o.file_key:
         raise HTTPException(404, "Not found.")
-    mime = "application/pdf" if (o.file_name or "").endswith(".pdf") else "image/jpeg"
+    mime = MIME_BY_EXT.get((o.file_name or "").rsplit(".", 1)[-1].lower(), "image/jpeg")
     return Response(get_storage().get(o.file_key), media_type=mime)
