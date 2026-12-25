@@ -256,7 +256,7 @@ frontend/
   vercel.json   Vercel build and /api proxy
 infra/          docker-compose.yml (2 API copies, optional MinIO), Caddyfile, backup and restore scripts
 risk-tests/     account checks, server checks, the upload load test
-docs/           auto-approve, design notes, frontend research, speed plan and results, ui-screens/
+docs/           auto-approve, design notes, speed plan and results, ui-screens/
 render.yaml     Render Blueprint for the free demo backend
 PLAN.md         the full plan: decisions, risks, specs, architecture, states, security, schedule
 ```
