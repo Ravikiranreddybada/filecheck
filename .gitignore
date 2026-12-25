@@ -24,3 +24,6 @@ docs/research/
 
 # local run output
 *.log
+
+# Vercel CLI link (project filecheck-india, root directory frontend)
+.vercel/

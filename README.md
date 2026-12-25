@@ -229,7 +229,7 @@ render ea blueprints approve <blueprint-id>   # asks for PII_KEY, PUBLIC_URL and
 
 Make the `PII_KEY` with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and keep it safe. Without it, the encrypted fields can't be read. Render generates the other secrets itself.
 
-**Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
+**Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. With the CLI, run `vercel link` and then `vercel deploy --prod` from the repo root (not from `frontend/`, because the project's root directory already points there). Every push to `main` then deploys by itself. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
 
 Free-plan limits: the service sleeps after 15 minutes idle, has 512 MB of memory (the frontend shrinks photos before upload, so normal photos fit), files are lost on restart, and the free Postgres expires after 30 days.
 
