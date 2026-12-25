@@ -22,7 +22,7 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: sh -c "python -m app.cli migrate && python -m app.cli seed && exec python -m app.cli serve-all"
+    dockerCommand: python -m app.cli serve-all   # runs migrate and seed first (no shell: Render passes it as argv)
     healthCheckPath: /api/readyz
     autoDeployTrigger: commit
     buildFilter:

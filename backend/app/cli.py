@@ -10,7 +10,7 @@
   report                        send the daily SLA report now and write its CSV to stdout
   bench [--quick]               time the file check on large phone-size photos (docs/plan-ui-speed.md)
   dev                           one process: API + all three workers + scheduler (laptop only)
-  serve-all                     the same one process for a small host (Render free): 0.0.0.0:$PORT, proxy headers
+  serve-all                     migrate + seed, then the same one process for a small host (Render free): 0.0.0.0:$PORT
 """
 import getpass
 import os
@@ -104,9 +104,12 @@ def dev() -> None:
 
 
 def serve_all() -> None:
-    """API, workers and scheduler in one process, for a host with one small instance (render.yaml)."""
+    """Migrate and seed, then API, workers and scheduler in one process, for a host with one small instance
+    (render.yaml). Safe on every start: both steps are idempotent."""
     import uvicorn
 
+    migrate()
+    seed()
     _start_background()
     uvicorn.run("app.main:app", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")),  # noqa: S104
                 proxy_headers=True, forwarded_allow_ips="*")

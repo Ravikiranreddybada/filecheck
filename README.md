@@ -192,7 +192,7 @@ Run each from `backend/` as `uv run python -m app.cli <command>`.
 | `migrate` / `seed` | Create or update the tables. Add the seed specs, plus ops users named in `SEED_DEMO_PASSWORD` or `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (safe to repeat) |
 | `create-user EMAIL ROLE` | Make an ops user (`operator`, `admin` or `demo`) |
 | `dev` | The API, the 3 workers and the scheduler in one process, on 127.0.0.1 (laptop) |
-| `serve-all` | The same single process on `0.0.0.0:$PORT`, trusting proxy headers (Render free plan) |
+| `serve-all` | Runs `migrate` and `seed`, then the same single process on `0.0.0.0:$PORT`, trusting proxy headers (Render free plan) |
 | `worker instant\|media\|agent`, `scheduler` | The separate processes used in Docker. `instant`: one customer's upload. `media`: bulk rows, staff re-runs, delivery |
 | `bench [--quick]` | Time each step of a file check on camera-sized photos (12 MP JPEG and HEIC, 48 MP JPEG) |
 | `calibrate [--apply]` | Choose the auto-approve limit on the labelled set ([docs/auto-approve.md](docs/auto-approve.md)) |
@@ -219,7 +219,7 @@ Vercel serves the static React site and proxies every `/api/*` request to Render
 browser ──> filecheck-india.vercel.app ──/api/*──> filecheck-api-sztc.onrender.com ──> Render Postgres (free)
 ```
 
-**Backend on Render.** [`render.yaml`](render.yaml) is a Blueprint for one free Docker web service plus a free Postgres. On each start it runs `migrate`, `seed`, then `serve-all`.
+**Backend on Render.** [`render.yaml`](render.yaml) is a Blueprint for one free Docker web service plus a free Postgres. On each start `serve-all` runs `migrate` and `seed`, then the API, workers and scheduler.
 
 ```bash
 render login
