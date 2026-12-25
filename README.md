@@ -16,9 +16,9 @@ A customer in India uploads a photo or document on the web or on WhatsApp, pays,
 
 | | Address |
 |---|---|
-| Shop | https://filecheck.vercel.app |
-| Ops dashboard | https://filecheck.vercel.app/ops (login `demo@example.com` / `demo-pass-123`) |
-| API health | https://filecheck-api.onrender.com/api/healthz |
+| Shop | https://filecheck-india.vercel.app |
+| Ops dashboard | https://filecheck-india.vercel.app/ops (login `demo@example.com` / `demo-pass-123`) |
+| API health | https://filecheck-api-sztc.onrender.com/api/healthz |
 
 The demo backend runs on Render's free plan. **It sleeps after 15 minutes without visitors, so the first page can take about a minute to load.** Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
 
@@ -216,7 +216,7 @@ There are two ways to deploy, depending on what you need.
 Vercel serves the static React site and proxies every `/api/*` request to Render. To the browser it's one site, so cookies and the CSRF check work with no CORS setup.
 
 ```text
-browser ──> filecheck.vercel.app ──/api/*──> filecheck-api.onrender.com ──> Render Postgres (free)
+browser ──> filecheck-india.vercel.app ──/api/*──> filecheck-api-sztc.onrender.com ──> Render Postgres (free)
 ```
 
 **Backend on Render.** [`render.yaml`](render.yaml) is a Blueprint for one free Docker web service plus a free Postgres. On each start it runs `migrate`, `seed`, then `serve-all`.
