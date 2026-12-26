@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     auto_approve_mode: str = "shadow"  # off | shadow | on. Start in shadow: record, staff still decide.
     auto_approve_threshold: float = 57.0  # chosen with `python -m app.cli calibrate` (docs/auto-approve.md)
     audit_percent: int = 10  # share of auto-approved items that staff also check later
+    orders_per_minute: int = 20  # new orders from one IP; CI raises it, the e2e suite comes from one
     ocr_threads: int = 0  # 0: one per core (rule from the risk tests)
     ocr_det_side: int = 0  # 0: engine default. 736 for low memory (render.yaml)
 

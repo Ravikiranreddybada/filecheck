@@ -58,6 +58,7 @@ jobs:
         options: --health-cmd "pg_isready -U filecheck" --health-interval 5s --health-retries 20
     env:
       DATABASE_URL: postgresql+psycopg://filecheck:filecheck@127.0.0.1:5432/filecheck
+      ORDERS_PER_MINUTE: "200"  # every test orders from one address
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

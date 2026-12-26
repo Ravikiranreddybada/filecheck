@@ -218,7 +218,7 @@ def view(db: Session, order: Order) -> dict:
 
 @router.post("/orders", status_code=201)
 def create_order(body: NewOrder, request: Request, db: Session = DB) -> dict:
-    limit(request, "orders", 20)
+    limit(request, "orders", get_settings().orders_per_minute)
     created = _run(service.create_order, db, body.spec_code, "web", body.options, body.person_label, body.consent)
     return {"id": created.order.id, "code": created.order.code, "token": created.token}
 
@@ -334,7 +334,7 @@ def zip_from_page(order_id: str, token: str = Depends(_token), db: Session = DB)
 def bulk(request: Request, csv: UploadFile, files: list[UploadFile], consent: bool = Form(False),
          db: Session = DB) -> dict:  # a plain def, as upload above
     """A CSV and many files (plan 7.1, V2). Bad rows are listed, good rows go on, one order and one payment."""
-    limit(request, "orders", 20)
+    limit(request, "orders", get_settings().orders_per_minute)
     limit(request, "bulk", 3)
     s = get_settings()
     if len(files) > service.BULK_MAX_ROWS:

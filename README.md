@@ -175,6 +175,7 @@ A row with a missing file, an unknown spec or an unreadable file is listed with 
 cd backend && uv run pytest -q                 # unit, integration (real Postgres), golden files, agent set, V2
 cd frontend && npm test                        # unit (needs Node 22 or newer: jsdom doesn't run on Node 20)
 cd frontend && npm run e2e                     # Playwright, phone and desktop sizes; needs the API and ops users above
+                                               # (start that API with ORDERS_PER_MINUTE=200, or the order limit fails tests)
 ```
 
 To run the end-to-end tests next to a Vite server that's already on port 5173, start a second one and point Playwright at it:

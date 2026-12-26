@@ -51,9 +51,6 @@ async function sentSize(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { __sent: number[] }).__sent[0]);
 }
 
-// Making and shrinking a 12 MP JPEG is slow on a CI runner, so these tests get more time than the rest.
-test.describe.configure({ timeout: 120_000 });
-
 async function openSpec(page: Page, code = "in_passport_photo") {
   await recordUploads(page);
   await page.goto(`/s/${code}`);
@@ -71,14 +68,14 @@ test("a big photo is made smaller before upload and still passes", async ({ page
   const size = await sentSize(page);
   expect(size, "upload body is smaller than the original").toBeGreaterThan(50_000);
   expect(size, "upload body is smaller than the original").toBeLessThan(original.length * 0.7);
-  await expect(page).toHaveURL(/\/o\/.+\?t=/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/o\/.+\?t=/);
   await expect(page.getByTestId("item-1")).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
 });
 
 test("HEIC that the browser can't decode goes up as it is and the server reads it", async ({ page }) => {
   await openSpec(page);
   await page.getByTestId("file-input").setInputFiles(HEIC);
-  await expect(page).toHaveURL(/\/o\/.+\?t=/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/o\/.+\?t=/);
   await expect(page.getByTestId("item-1")).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
 });
 
@@ -95,7 +92,7 @@ test("the checking screen shows the real steps, then the result with rulers", as
   await openSpec(page);
   const stream = page.waitForResponse((r) => /\/api\/orders\/[^/]+\/events\?t=/.test(r.url()));
   await page.getByTestId("file-input").setInputFiles(HEIC);
-  await expect(page).toHaveURL(/\/o\/.+\?t=.+&item=/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/o\/.+\?t=.+&item=/);
   expect((await stream).headers()["content-type"]).toContain("text/event-stream");
   await expect(page.getByTestId("check-progress")).toBeVisible();
   await expect(page.getByTestId("item-1")).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
