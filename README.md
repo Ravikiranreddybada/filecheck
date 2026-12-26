@@ -232,7 +232,7 @@ Make the `PII_KEY` with `python -c "from cryptography.fernet import Fernet; prin
 
 **Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. With the CLI, run `vercel link` and then `vercel deploy --prod` from the repo root (not from `frontend/`, because the project's root directory already points there). Every push to `main` then deploys by itself. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
 
-Free-plan limits: the service sleeps after 15 minutes idle (the keep-warm workflow is set to ping `/api/healthz` every 10 minutes, but GitHub often runs it hours apart; if an outside pinger keeps it always awake, that uses about 744 of the workspace's 750 free hours a month), has 512 MB of memory (the frontend shrinks photos before upload, so normal photos fit), files are lost on restart, and the free Postgres expires after 30 days.
+Free-plan limits: the service sleeps after 15 minutes idle (the keep-warm workflow is set to ping `/api/healthz` every 10 minutes, but GitHub often runs it hours apart; if an outside pinger keeps it always awake, that uses about 744 of the workspace's 750 free hours a month), has 512 MB of memory (the frontend shrinks photos before upload, and `render.yaml` sets `OCR_DET_SIDE` and the `MALLOC_*` values so ID card reading fits; uploads checked at the same moment can still run it out), files are lost on restart, and the free Postgres expires after 30 days.
 
 ### Real use: one server with Docker Compose
 

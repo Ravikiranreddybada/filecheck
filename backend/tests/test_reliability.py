@@ -133,6 +133,20 @@ def test_stuck_job_is_found_and_runs_again(web):
     assert o.item()["state"] == "ready", "the order still finishes after a worker stops"
 
 
+def test_a_job_that_keeps_killing_the_worker_is_given_up(web):
+    o = web()
+    o.sample("photo_good", run=False)
+    with session_scope() as db:  # the last allowed attempt also died, as an out-of-memory kill does
+        job = db.scalar(select(Job).where(Job.kind == "process_item"))
+        job.status, job.locked_at, job.attempts = "running", clock.now(), job.max_attempts
+    clock.freeze(clock.now() + timedelta(minutes=11))
+    with session_scope() as db:
+        scheduler.minute(db)
+    assert drain() == 0
+    with session_scope() as db:
+        assert db.scalar(select(Job).where(Job.kind == "process_item")).status == "failed"
+
+
 def test_process_job_is_safe_to_run_twice(web):
     o = web()
     o.sample("photo_good", run=False)

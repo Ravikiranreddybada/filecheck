@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     auto_approve_threshold: float = 57.0  # chosen with `python -m app.cli calibrate` (docs/auto-approve.md)
     audit_percent: int = 10  # share of auto-approved items that staff also check later
     ocr_threads: int = 0  # 0: one per core (rule from the risk tests)
+    ocr_det_side: int = 0  # 0: engine default. 736 for low memory (render.yaml)
 
     @field_validator("database_url")
     @classmethod

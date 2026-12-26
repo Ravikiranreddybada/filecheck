@@ -104,6 +104,13 @@ def requeue_stuck(db: Session) -> int:
     cutoff = clock.now() - STUCK_AFTER
     stuck = list(db.scalars(select(Job).where(Job.status == "running", Job.locked_at < cutoff)))
     for job in stuck:
+        if job.attempts >= job.max_attempts:  # a job that kills the process never reaches run_one's limit
+            job.status, job.locked_at, job.finished_at = "failed", None, clock.now()
+            job.last_error = (job.last_error + "\nfound stuck after the last attempt").strip()
+            alerts.raise_alert(db, "job_failed", f"job:{job.id}",
+                               f"Job {job.kind} #{job.id} stopped the worker {job.attempts} times.",
+                               order_id=job.payload.get("order_id"))
+            continue
         job.status, job.locked_at, job.run_at = "queued", None, clock.now()
         job.last_error = (job.last_error + "\nfound stuck, queued again").strip()
     return len(stuck)

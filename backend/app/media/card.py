@@ -21,7 +21,7 @@ ID1_RATIO = 85.60 / 53.98  # 1.586
 RATIO_TOLERANCE = 0.12  # our output may be this far from ID-1 (a scan cropped a little tight)
 FOUND_TOLERANCE = 0.40  # a found outline this far from ID-1 is not a card, or is shot at a steep angle
 MIN_AREA = 0.04  # smaller outlines are noise; a card this small gets "move closer", not "not found"
-OCR_SIDE = 1600  # the OCR copy of a photo with no card in it (for the Aadhaar rule only)
+OCR_SIDE = 1600  # the longest side of the grey copy for OCR: a full-size one costs hundreds of MB
 GLARE_MAX = 0.02  # share of blown-out, colourless pixels on the card
 BLUR_MIN = 60.0
 
@@ -77,6 +77,11 @@ def _flatten(rgb: np.ndarray, corners: np.ndarray) -> tuple[np.ndarray, float]:
     return cv2.warpPerspective(rgb, cv2.getPerspectiveTransform(corners, dst), (w, h), flags=cv2.INTER_CUBIC), seen
 
 
+def _ocr_copy(gray: np.ndarray) -> np.ndarray:
+    k = min(1.0, OCR_SIDE / max(gray.shape))
+    return cv2.resize(gray, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else gray
+
+
 def _ratio(w: int, h: int) -> float:
     return max(w, h) / min(w, h)
 
@@ -106,9 +111,7 @@ def process(img: Image.Image, rules: dict) -> tuple[Outcome, np.ndarray]:
     passed (the caller still reads it, so an Aadhaar photo is refused and deleted whatever else is wrong)."""
     o = Outcome(provider="rapidocr")
     rgb = np.array(img.convert("RGB"))
-    whole = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    k = min(1.0, OCR_SIDE / max(whole.shape))
-    whole = cv2.resize(whole, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else whole
+    whole = _ocr_copy(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
     corners = find_card(rgb)
     if corners is not None:
         card, seen = _flatten(rgb, corners)
@@ -162,7 +165,7 @@ def process(img: Image.Image, rules: dict) -> tuple[Outcome, np.ndarray]:
     data = jpeg.fit_jpeg(final, out["min_kb"], out["max_kb"], min_quality=q)
     if data is None:
         o.staff_reason = f"No JPEG quality of {q} or more fits {out['min_kb']}-{out['max_kb']} KB."
-        return o, gray
+        return o, _ocr_copy(gray)
     o.output, o.output_mime = data, "image/jpeg"
     o.output_checks = measure_output(data, rules)
-    return o, gray
+    return o, _ocr_copy(gray)

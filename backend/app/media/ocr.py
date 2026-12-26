@@ -23,13 +23,17 @@ class OcrEngine(Protocol):
 
 
 class RapidOcrEngine:
-    def __init__(self, threads: int):
+    def __init__(self, threads: int, det_side: int = 0):
         from rapidocr import RapidOCR
 
         self._lock = threading.Lock()
-        self._ocr = RapidOCR(params={"EngineConfig.onnxruntime.intra_op_num_threads": threads,
-                                     "EngineConfig.onnxruntime.inter_op_num_threads": 1,
-                                     "Global.log_level": "warning"})
+        params = {"EngineConfig.onnxruntime.intra_op_num_threads": threads,
+                  "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                  "Global.log_level": "warning"}
+        if det_side:  # find text on a copy no longer than this; the engine's default reads up to 2000 px
+            params |= {"Det.limit_type": "max", "Det.limit_side_len": det_side,
+                       "Rec.rec_batch_num": 1, "Cls.cls_batch_num": 1}  # one line at a time: less memory
+        self._ocr = RapidOCR(params=params)
 
     def read(self, bgr: np.ndarray) -> list[Line]:
         with self._lock:
@@ -48,7 +52,7 @@ def get_ocr() -> OcrEngine:
     with _init:
         if _engine is None:
             threads = get_settings().ocr_threads or len(os.sched_getaffinity(0))
-            _engine = RapidOcrEngine(min(threads, 8))
+            _engine = RapidOcrEngine(min(threads, 8), get_settings().ocr_det_side)
     return _engine
 
 

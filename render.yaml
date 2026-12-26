@@ -40,6 +40,14 @@ services:
         value: "true"
       - key: OCR_THREADS         # the free instance has a fraction of one CPU
         value: "1"
+      - key: OCR_DET_SIDE        # read ID cards within 512 MB: at full size OCR alone needs over 600 MB
+        value: "736"
+      - key: MALLOC_ARENA_MAX    # fewer glibc memory pools, so freed memory is reused
+        value: "2"
+      - key: MALLOC_MMAP_THRESHOLD_   # give large image buffers back to the system as soon as they are freed
+        value: "131072"
+      - key: MALLOC_TRIM_THRESHOLD_
+        value: "131072"
       # secrets the prod check (app/core/config.py check_safe) insists on
       - key: SECRET_KEY
         generateValue: true
