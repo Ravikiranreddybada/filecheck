@@ -19,6 +19,7 @@ async function noSideScroll(page: Page) {
 test("web order: sample photo → pay (test) → staff approve → download", async ({ page, browser }) => {
   await page.goto("/");
   await noSideScroll(page);
+  await page.getByTestId("group-passport-visa").click();
   await page.getByTestId("spec-in_passport_photo").click();
   await page.getByTestId("consent").check();
   await page.getByTestId("sample-photo_good").click();

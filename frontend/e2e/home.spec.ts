@@ -15,7 +15,7 @@ test("choose a document: switch spec, see its shape, go to upload", async ({ pag
   await expect(dialog).toHaveCount(0);
 
   await page.getByTestId("hero-choose").click();
-  await page.getByTestId("choose-select").selectOption("kyc_id_card");
+  await page.getByTestId("choose-option-kyc_id_card").click();
   await expect(dialog.getByText("800–1600 px wide")).toBeVisible();
   const box = await dialog.getByTestId("after-crop").boundingBox();
   expect(box && box.width / box.height).toBeCloseTo(1.586, 1); // ID-1 card shape from /api/specs ratio

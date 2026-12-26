@@ -18,18 +18,23 @@ async function startWithSample(page: Page, spec: string, sample: string) {
 test("home lists Banking and KYC first, and the selfie page shows 3:4 and the KYC notice", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("KYC");
-  const first = page.locator("section > h2").first();
-  await expect(first).toContainText("Banking and KYC");
+  await expect(page.locator("[data-testid^=group-]").first()).toContainText("Banking & KYC");
   await noSideScroll(page);
 
+  await page.getByTestId("group-kyc").click();
+  await expect(page).toHaveURL(/\/g\/kyc$/);
+  await noSideScroll(page);
   await page.getByTestId("spec-kyc_selfie").click();
   await expect(page).toHaveURL(/\/s\/kyc_selfie$/);
   await expect(page.getByTestId("kyc-notice")).toBeVisible();
   await expect(page.getByText("3:4 (width:height)")).toBeVisible();
   // The PAN specs wait for a check of the official page, so they are not on sale.
-  await page.goto("/");
-  await expect(page.getByTestId("spec-pan_photo")).toHaveCount(0);
-  await noSideScroll(page);
+  for (const path of ["/g/kyc", "/specs"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("spec-kyc_selfie")).toBeVisible();
+    await expect(page.getByTestId("spec-pan_photo")).toHaveCount(0);
+    await noSideScroll(page);
+  }
 });
 
 test("a KYC selfie takes a busy wall and is ready to pay", async ({ page }) => {

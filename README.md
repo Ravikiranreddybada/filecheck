@@ -20,7 +20,7 @@ A customer in India uploads a photo or document on the web or on WhatsApp, pays,
 | Ops dashboard | https://filecheck-india.vercel.app/ops (login `demo@example.com` / `demo-pass-123`) |
 | API health | https://filecheck-api-sztc.onrender.com/api/healthz |
 
-The demo backend runs on Render's free plan, which sleeps after 15 minutes without visitors. A GitHub Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) pings it every 10 minutes to keep it awake; if that job is off, **the first page can take about a minute to load**. Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
+The demo backend runs on Render's free plan, which sleeps after 15 minutes without visitors. **The first page can then take about a minute to load**; the site keeps retrying while the server wakes. A GitHub Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) pings it to reduce this, but GitHub runs scheduled jobs late, often hours apart. Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
 
 ## Contents
 
@@ -38,7 +38,7 @@ The demo backend runs on Render's free plan, which sleeps after 15 minutes witho
 
 ### V1: one file, start to finish
 
-- A home page with one main action, **Choose a document**: a chooser with the spec's size, KB, format, background and price, a before/after preview with rulers in the spec's real shape, and a link to the official rule. Then the full spec list.
+- A home page with one main action, **Choose a document**: a chooser with the spec's size, KB, format, background and price, a before/after preview with rulers in the spec's real shape, and a link to the official rule. Below it, one tile per document group (Banking and KYC, cards, passport and visa, exams, ID PDFs); each group page is laid out to suit its files, and `/specs` is one searchable list of everything.
 - An upload with an instant check that says exactly what to fix.
 - A watermarked preview, field confirmation for documents, and a test payment.
 - A full WhatsApp order with an AI agent working through MCP tools. The AI suggests, but code decides: it can't take money, approve a file or change an order's state.
@@ -210,7 +210,7 @@ There are two ways to deploy, depending on what you need.
 | Cost | ₹0 | ₹0 on Oracle Always Free, or any VPS |
 | Processes | API, workers and scheduler in **one** process | 2 API copies, 3 worker kinds, scheduler, Caddy |
 | Files kept | Until the next restart | On a volume or in MinIO/S3, with backups |
-| Cold start | None while the keep-warm ping runs; otherwise about a minute after 15 idle minutes | None |
+| Cold start | About a minute after 15 idle minutes; the keep-warm ping only reduces how often | None |
 
 ### Free demo: Vercel (frontend) + Render (backend)
 
@@ -232,7 +232,7 @@ Make the `PII_KEY` with `python -c "from cryptography.fernet import Fernet; prin
 
 **Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. With the CLI, run `vercel link` and then `vercel deploy --prod` from the repo root (not from `frontend/`, because the project's root directory already points there). Every push to `main` then deploys by itself. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
 
-Free-plan limits: the service sleeps after 15 minutes idle (the keep-warm workflow pings `/api/healthz` every 10 minutes, about 744 of the workspace's 750 free hours a month, so turn it off if another free service shares the workspace), has 512 MB of memory (the frontend shrinks photos before upload, so normal photos fit), files are lost on restart, and the free Postgres expires after 30 days.
+Free-plan limits: the service sleeps after 15 minutes idle (the keep-warm workflow is set to ping `/api/healthz` every 10 minutes, but GitHub often runs it hours apart; if an outside pinger keeps it always awake, that uses about 744 of the workspace's 750 free hours a month), has 512 MB of memory (the frontend shrinks photos before upload, so normal photos fit), files are lost on restart, and the free Postgres expires after 30 days.
 
 ### Real use: one server with Docker Compose
 

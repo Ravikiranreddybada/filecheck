@@ -113,6 +113,9 @@ function csrf(): string {
   return document.cookie.split("; ").find((c) => c.startsWith("fc_csrf="))?.slice(8) ?? "";
 }
 
+const WAKING = [502, 503, 504];
+export const WAKE_WAITS_MS = [2000, 4000, 8000, 15000, 15000];
+
 export async function api<T>(path: string, init: RequestInit & { token?: string; json?: unknown } = {}): Promise<T> {
   const { token, json, ...rest } = init;
   const headers = new Headers(rest.headers);
@@ -124,7 +127,13 @@ export async function api<T>(path: string, init: RequestInit & { token?: string;
   }
   const method = (rest.method ?? "GET").toUpperCase();
   if (path.startsWith("/api/ops") && method !== "GET") headers.set("X-CSRF-Token", csrf());
-  const r = await fetch(path, { ...rest, headers, body, credentials: "same-origin" });
+  const send = () => fetch(path, { ...rest, headers, body, credentials: "same-origin" });
+  let r = await send();
+  // A sleeping free-plan server answers 502 for up to a minute while it wakes. Only reads are safe to repeat.
+  for (let i = 0; method === "GET" && WAKING.includes(r.status) && i < WAKE_WAITS_MS.length; i++) {
+    await new Promise((done) => setTimeout(done, WAKE_WAITS_MS[i]));
+    r = await send();
+  }
   if (!r.ok) throw errorFrom(r.status, await r.text().catch(() => ""));
   return r.status === 204 ? (undefined as T) : ((await r.json()) as T);
 }

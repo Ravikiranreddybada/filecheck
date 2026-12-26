@@ -1,32 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { getSamples, getSpecs, type Sample, type Spec } from "../shared/api";
-import { CATEGORY_NAMES, outputLine, rupees, specMatches } from "../shared/format";
-import { Badge, Card, ErrorText, Shell, Spinner } from "../shared/ui";
+import { Card, ErrorText, Shell } from "../shared/ui";
+import { useCatalog } from "../shared/useCatalog";
 import { recentOrders } from "../order/recent";
 import { ChooseDocument } from "./ChooseDocument";
 import { Faq, HowItWorks } from "./Explain";
-
-const ORDER = ["kyc", "cards", "passport_visa", "exam", "document"]; // banking and KYC first (e2e/kyc.spec.ts)
+import { GroupTiles } from "./GroupTiles";
 
 export function Home() {
-  const [specs, setSpecs] = useState<Spec[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const [samples, setSamples] = useState<Sample[]>([]);
+  const { specs, samples, error } = useCatalog();
   const [choosing, setChoosing] = useState(false);
   const [start, setStart] = useState<string | undefined>();
-
-  useEffect(() => {
-    getSpecs().then(setSpecs).catch((e: Error) => setError(e.message));
-    getSamples().then(setSamples).catch(() => setSamples([]));
-  }, []);
   const choose = (code?: string) => { setStart(code); setChoosing(true); };
-
-  const groups = useMemo(() => {
-    const list = (specs ?? []).filter((s) => specMatches(s, q));
-    return ORDER.map((c) => ({ c, specs: list.filter((s) => s.category === c) })).filter((g) => g.specs.length);
-  }, [specs, q]);
 
   const recent = recentOrders();
 
@@ -49,42 +34,12 @@ export function Home() {
         </Card>
       )}
 
-      <h2 id="all-specs" className="mb-3 scroll-mt-6 text-2xl font-bold tracking-tight">All specs</h2>
-      <label className="mb-5 block">
-        <span className="sr-only">Search</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Search: KYC selfie, PAN card, bank statement, passport…"
-          className="w-full rounded-xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-brand-2" />
-      </label>
-
+      <h2 id="groups" className="mb-4 scroll-mt-6 text-2xl font-bold tracking-tight">What are you uploading?</h2>
       <ErrorText error={error} />
-      {!specs && !error && <div className="py-10 text-center text-muted"><Spinner /></div>}
-      {specs && groups.length === 0 && <p className="text-muted">Nothing matches “{q}”.</p>}
-
-      {groups.map((g) => (
-        <section key={g.c} className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{CATEGORY_NAMES[g.c] ?? g.c}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {g.specs.map((s) => (
-              <li key={s.code}>
-                <Link to={`/s/${s.code}`} data-testid={`spec-${s.code}`}
-                  className="flex h-full flex-col rounded-[var(--radius-card)] bg-white p-4 ring-1 ring-line transition hover:ring-brand-2">
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="font-semibold">{s.name}</span>
-                    <span className="shrink-0 font-bold text-brand tabular">{rupees(s.price_paise)}</span>
-                  </span>
-                  <span className="mt-1 text-sm text-muted tabular">{outputLine(s.output)}</span>
-                  <span className="mt-3 flex flex-wrap gap-1.5">
-                    {s.check_only && <Badge tone="warn">Check only</Badge>}
-                    {s.status === "verified" && <Badge tone="ok">Rule checked {s.checked_on}</Badge>}
-                    {s.status === "our_rule" && <Badge tone="muted">{s.output.page === "A4" ? "Our A4 rule" : "Our rule"}</Badge>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <GroupTiles specs={error ? [] : specs} />
+      <p className="mb-10 mt-4 text-sm">
+        <Link to="/specs" id="all-specs" data-testid="all-specs-link" className="font-semibold text-brand underline">Search all specs</Link>
+      </p>
 
       <Card className="mt-4">
         <h2 className="mb-3 font-semibold">How it works</h2>
@@ -121,8 +76,8 @@ function Hero({ onChoose, ready }: { onChoose: () => void; ready: boolean }) {
             className="min-h-14 rounded-full bg-brand px-8 text-base font-semibold text-white shadow-md transition hover:bg-brand-2 disabled:opacity-60">
             {ready ? "Choose a document" : "Loading documents…"}
           </button>
-          <a href="#all-specs" className="inline-flex min-h-14 items-center rounded-full px-6 text-base font-semibold text-brand ring-1 ring-line hover:ring-brand-2">
-            See all specs
+          <a href="#groups" className="inline-flex min-h-14 items-center rounded-full px-6 text-base font-semibold text-brand ring-1 ring-line hover:ring-brand-2">
+            Browse by group
           </a>
         </div>
         <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">

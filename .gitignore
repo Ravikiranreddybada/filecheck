@@ -27,3 +27,6 @@ docs/research/
 
 # Vercel CLI link (project filecheck-india, root directory frontend)
 .vercel/
+
+# Personal resume notes, never published
+docs/resume_filecheck.md

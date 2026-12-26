@@ -1,5 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
+import { AllSpecs } from "./checkout/AllSpecs";
 import { BulkPage } from "./checkout/BulkPage";
+import { GroupPage } from "./checkout/GroupPage";
 import { Home } from "./checkout/Home";
 import { SpecPage } from "./checkout/SpecPage";
 import { DevChat } from "./dev/DevChat";
@@ -13,6 +15,8 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/g/:slug" element={<GroupPage />} />
+        <Route path="/specs" element={<AllSpecs />} />
         <Route path="/s/:code" element={<SpecPage />} />
         <Route path="/bulk" element={<BulkPage />} />
         <Route path="/o/:id" element={<OrderPage />} />

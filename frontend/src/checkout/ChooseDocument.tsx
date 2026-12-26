@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Sample, Spec } from "../shared/api";
-import { CATEGORY_NAMES, KIND_NOUN, rupees } from "../shared/format";
+import { KIND_NOUN, rupees } from "../shared/format";
+import { GROUPS, groupByCategory } from "../shared/groups";
 import { Badge } from "../shared/ui";
 
 /** "Choose a document" dialog and the before/after preview with rulers.
  *  The pattern follows the market leader's chooser (docs/research/photoaid/README.md); the look, words and
  *  pictures are our own. The "after" is an example crop of a made-up sample, labelled as one. */
 
-const ORDER = ["kyc", "cards", "passport_visa", "exam", "document"]; // banking and KYC first, as on the home page
 const CAPTION: Record<string, string> = {
   photo: "A real photo is cropped around the face, never retouched.",
   signature: "We trim the paper around the signature and resize it.",
@@ -82,22 +82,29 @@ export function ChooseDocument({ specs, samples, open, onClose, start }: {
   specs: Spec[]; samples: Sample[]; open: boolean; onClose: () => void; start?: string;
 }) {
   const [code, setCode] = useState(start ?? "");
-  const selectRef = useRef<HTMLSelectElement>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
 
-  const groups = useMemo(() => ORDER.map((c) => ({ c, list: specs.filter((s) => s.category === c) })).filter((g) => g.list.length), [specs]);
+  const groups = useMemo(() => GROUPS.map((g) => ({ c: g.category, short: g.short, list: specs.filter((s) => s.category === g.category) })).filter((g) => g.list.length), [specs]);
   const spec = specs.find((s) => s.code === code) ?? groups[0]?.list[0];
 
-  useEffect(() => { if (start) setCode(start); }, [start]);
+  const activeCat = cat ?? spec?.category;
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? specs.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(q))
+    : groups.find((g) => g.c === activeCat)?.list ?? [];
+
+  useEffect(() => { if (start) { setCode(start); setCat(null); } }, [start]);
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
-    selectRef.current?.focus();
+    boxRef.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "Tab" && boxRef.current) { // keep focus inside the dialog
-        const f = boxRef.current.querySelectorAll<HTMLElement>("a[href],button,select");
+        const f = boxRef.current.querySelectorAll<HTMLElement>("a[href],button,input");
         const first = f[0], last = f[f.length - 1];
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -127,18 +134,34 @@ export function ChooseDocument({ specs, samples, open, onClose, start }: {
           <div>
             <h2 id="choose-title" className="mb-5 text-3xl font-bold tracking-tight sm:text-4xl">Choose a document</h2>
             <div className="rounded-2xl bg-brand/5 p-4 ring-1 ring-brand/15 sm:p-5">
-              <label className="relative block">
-                <span className="absolute -top-2 left-3 rounded bg-white px-1 text-xs font-medium text-muted">Document type</span>
-                <select ref={selectRef} id="choose-spec" value={spec.code} onChange={(e) => setCode(e.target.value)} data-testid="choose-select"
-                  className="min-h-14 w-full appearance-none rounded-xl border border-ink/70 bg-white px-4 pr-10 text-base outline-none focus:border-brand-2">
-                  {groups.map((g) => (
-                    <optgroup key={g.c} label={CATEGORY_NAMES[g.c] ?? g.c}>
-                      {g.list.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
-                <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted">▾</span>
-              </label>
+              <div role="tablist" aria-label="Document groups" className="flex flex-wrap gap-1.5">
+                {groups.map((g) => {
+                  const on = !q && g.c === activeCat;
+                  return (
+                    <button key={g.c} type="button" role="tab" aria-selected={on} data-testid={`choose-cat-${g.c}`}
+                      onClick={() => { setQuery(""); setCat(g.c); }}
+                      className={`min-h-10 rounded-full px-3 text-sm font-semibold transition ${on ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-line hover:ring-ink/40"}`}>
+                      {g.short} <span className={on ? "text-white/60" : "text-muted"}>{g.list.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="choose-search"
+                placeholder="Search, e.g. PAN, passport" aria-label="Search documents"
+                className="mt-3 min-h-11 w-full rounded-xl bg-white px-4 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-brand-2" />
+              <ul aria-label="Documents" data-testid="choose-list"
+                className="mt-3 max-h-40 space-y-0.5 overflow-y-auto rounded-xl bg-white p-1.5 ring-1 ring-line">
+                {shown.map((s) => (
+                  <li key={s.code}>
+                    <button type="button" aria-pressed={s.code === spec.code} onClick={() => setCode(s.code)} data-testid={`choose-option-${s.code}`}
+                      className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm transition ${s.code === spec.code ? "bg-brand/10 font-semibold text-brand" : "hover:bg-paper"}`}>
+                      <span>{s.name}{q && <span className="ml-2 text-xs font-normal text-muted">{groupByCategory(s.category)?.short}</span>}</span>
+                      {s.code === spec.code && <span aria-hidden>✓</span>}
+                    </button>
+                  </li>
+                ))}
+                {!shown.length && <li className="px-3 py-4 text-sm text-muted">Nothing matches "{query}".</li>}
+              </ul>
 
               <div className="mt-5 flex gap-4">
                 <div className="hidden w-20 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line sm:block" style={{ aspectRatio: "3/4" }}>
