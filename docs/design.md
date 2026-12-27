@@ -69,6 +69,7 @@ The code is in [`backend/app/orders/states.py`](../backend/app/orders/states.py)
 - One `Idempotency-Key` per file, kept on retry (2 retries, after 1 s and 3 s). The same key with the same bytes returns the first upload (`order_items.upload_key`); new bytes are a new upload.
 - A body over 16 MB (the 15 MB file limit plus the form wrapping, the same cap as Caddy) is refused before it is read, by `Content-Length` or while a chunked body streams (`app/api/body_limit.py`).
 - At most `UPLOAD_CONCURRENCY` (8) uploads are stored and checked at once in one API process. The rest wait for a turn, so 50 phones at once never hold 50 big files in memory.
+- One file is checked at a time in one process, also where one process runs several workers. A small server can set `DECODE_MAX_SIDE` (px; the demo uses 3200, the browser's own limit) to shrink bigger images while decoding them. Card art and check-only specs keep their size.
 - The upload and bulk routes are plain `def` routes, run in the thread pool: storing and checking a 10 MB file inside an `async def` held up every other request.
 
 ### Queues

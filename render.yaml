@@ -42,6 +42,10 @@ services:
         value: "1"
       - key: OCR_DET_SIDE        # read ID cards within 512 MB: at full size OCR alone needs over 600 MB
         value: "736"
+      - key: DECODE_MAX_SIDE     # shrink big images while decoding: a 24 MP phone photo alone ran it out of memory
+        value: "3200"
+      - key: UPLOAD_CONCURRENCY  # each waiting upload holds its file (up to 15 MB) in memory
+        value: "2"
       - key: MALLOC_ARENA_MAX    # fewer glibc memory pools, so freed memory is reused
         value: "2"
       - key: MALLOC_MMAP_THRESHOLD_   # give large image buffers back to the system as soon as they are freed

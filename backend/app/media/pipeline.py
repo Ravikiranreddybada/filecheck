@@ -11,9 +11,12 @@ def process(kind: str, rules: dict, data: bytes, options: dict | None = None, is
         file_kind = check_upload(data, rules.get("accept", ["jpeg", "png", "heic"]), s.max_upload_bytes)
         if kind == "document":
             with timing.step("document"):
-                return document.process(data, file_kind, rules, options or {}, is_sample, s.max_pixels)
+                return document.process(data, file_kind, rules, options or {}, is_sample, s.max_pixels,
+                                        s.decode_max_side)
         with timing.step("decode"):
-            loaded = load_image(data, s.max_pixels)
+            # card art has exact pixel rules and a check-only file is delivered as sent: both keep their size
+            keep_size = kind == "image" or rules.get("check_only")
+            loaded = load_image(data, s.max_pixels, 0 if keep_size else s.decode_max_side)
         if kind == "photo":
             o = photo.process(data, loaded.image, file_kind, rules)
         elif kind == "image":

@@ -180,3 +180,30 @@ def test_prod_refuses_live_razorpay_keys():
                  whatsapp_verify_token="v" * 20, payment_provider="razorpay", razorpay_key_id="rzp_live_123")
     with pytest.raises(RuntimeError, match="TEST"):
         s.check_safe()
+
+
+def _jpeg(size, orientation=None) -> bytes:
+    img, exif, out = Image.new("RGB", size, "white"), Image.Exif(), io.BytesIO()
+    if orientation:
+        exif[0x0112] = orientation
+    img.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("max_side,expected", [(0, (4000, 2000)), (1000, (1000, 500)), (5000, (4000, 2000))])
+def test_decode_limit_shrinks_only_bigger_images(max_side, expected):
+    assert load_image(_jpeg((4000, 2000)), 50_000_000, max_side).image.size == expected
+
+
+def test_decode_limit_keeps_the_phone_rotation():
+    loaded = load_image(_jpeg((4000, 2000), orientation=6), 50_000_000, 1000)
+    assert loaded.image.size == (500, 1000) and loaded.had_rotation
+
+
+def test_decode_limit_applies_to_a_huge_pdf_page():
+    from app.media.document import pages_from
+
+    out = io.BytesIO()
+    Image.new("RGB", (6000, 3000), "white").save(out, "PDF", resolution=72)
+    [page] = pages_from(out.getvalue(), "pdf", 1, 50_000_000, 3200)
+    assert max(page.size) <= 3201

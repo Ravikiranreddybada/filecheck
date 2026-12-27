@@ -67,13 +67,17 @@ def check_upload(data: bytes, accept: list[str], max_bytes: int, max_pixels: int
     return kind
 
 
-def load_image(data: bytes, max_pixels: int) -> Loaded:
+def load_image(data: bytes, max_pixels: int, max_side: int = 0) -> Loaded:
     kind = sniff(data)
     try:
         img = Image.open(io.BytesIO(data))
         if img.width * img.height > max_pixels:
             raise BadFile(f"The image is too large ({img.width}x{img.height}). The limit is "
                           f"{max_pixels // 1_000_000} megapixels.")
+        if max_side and max(img.size) > max_side:
+            if img.mode == "P":  # a palette image can't be resampled smoothly
+                img = img.convert("RGBA")
+            img.thumbnail((max_side, max_side), Image.LANCZOS)  # a JPEG is decoded at reduced size: less memory
         img.load()
     except BadFile:
         raise

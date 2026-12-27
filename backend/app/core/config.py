@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # at once don't put 50 files of 15 MB in memory (risk-tests/load_upload.py: 621 MB peak without it).
     upload_concurrency: int = 8
     max_pixels: int = 50_000_000
+    # A small server: shrink a bigger image to this many px on the long side while decoding it, as the browser
+    # does before upload (frontend/src/shared/shrink.ts). 0 = keep the full size. Never for check-only specs.
+    decode_max_side: int = 0
     check_sla_seconds: int = 30
     review_sla_seconds: int = 30 * 60
     sla_warn_fraction: float = 0.7

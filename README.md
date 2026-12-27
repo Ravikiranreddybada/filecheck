@@ -20,7 +20,7 @@ A customer in India uploads a photo or document on the web or on WhatsApp, pays,
 | Ops dashboard | https://filecheck-india.vercel.app/ops (login `demo@example.com` / `demo-pass-123`) |
 | API health | https://filecheck-api-sztc.onrender.com/api/healthz |
 
-The demo backend runs on Render's free plan, which sleeps after 15 minutes without visitors. **The first page can then take about a minute to load**; the site keeps retrying while the server wakes. A GitHub Actions job ([`keep-warm.yml`](.github/workflows/keep-warm.yml)) pings it to reduce this, but GitHub runs scheduled jobs late, often hours apart. Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
+The demo backend runs on Render's free plan, which sleeps after 15 minutes without visitors. **The first page can then take about a minute to load**; the site keeps retrying while the server wakes. Nothing keeps it awake on purpose: the free hours are shared by every service in the Render workspace. Uploaded files are wiped on each restart. The `demo` role sees and acts on sample orders only.
 
 ## Contents
 
@@ -211,7 +211,7 @@ There are two ways to deploy, depending on what you need.
 | Cost | ₹0 | ₹0 on Oracle Always Free, or any VPS |
 | Processes | API, workers and scheduler in **one** process | 2 API copies, 3 worker kinds, scheduler, Caddy |
 | Files kept | Until the next restart | On a volume or in MinIO/S3, with backups |
-| Cold start | About a minute after 15 idle minutes; the keep-warm ping only reduces how often | None |
+| Cold start | About a minute after 15 idle minutes | None |
 
 ### Free demo: Vercel (frontend) + Render (backend)
 
@@ -233,7 +233,7 @@ Make the `PII_KEY` with `python -c "from cryptography.fernet import Fernet; prin
 
 **Frontend on Vercel.** Import the repo, set **Root Directory** to `frontend`, and deploy. With the CLI, run `vercel link` and then `vercel deploy --prod` from the repo root (not from `frontend/`, because the project's root directory already points there). Every push to `main` then deploys by itself. `vercel.json` sets the build and the `/api` proxy. If your Render service has a different address, change the `destination` in [`frontend/vercel.json`](frontend/vercel.json). Then set the Render `PUBLIC_URL` to your Vercel address.
 
-Free-plan limits: the service sleeps after 15 minutes idle (the keep-warm workflow is set to ping `/api/healthz` every 10 minutes, but GitHub often runs it hours apart; if an outside pinger keeps it always awake, that uses about 744 of the workspace's 750 free hours a month), has 512 MB of memory (the frontend shrinks photos before upload, and `render.yaml` sets `OCR_DET_SIDE` and the `MALLOC_*` values so ID card reading fits; uploads checked at the same moment can still run it out), files are lost on restart, and the free Postgres expires after 30 days.
+Free-plan limits: the service sleeps after 15 minutes idle (there is no keep-alive ping: one service kept awake all month uses about 744 of the workspace's 750 free hours, which every free service shares), has 512 MB of memory, loses files on restart, and the free Postgres expires after 30 days. To fit the memory, the frontend shrinks photos before upload, and `render.yaml` sets `OCR_DET_SIDE` and the `MALLOC_*` values for ID card reading, `DECODE_MAX_SIDE` to shrink big images on the server too (a 24 MP phone photo alone used to run it out of memory) and `UPLOAD_CONCURRENCY=2`. One file is checked at a time. Large files still come close to the limit.
 
 ### Real use: one server with Docker Compose
 

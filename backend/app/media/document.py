@@ -105,11 +105,11 @@ def clean(gray: np.ndarray) -> np.ndarray:
     return cv2.normalize(even, None, 0, 255, cv2.NORM_MINMAX)
 
 
-def pages_from(data: bytes, kind: str, max_pages: int, max_pixels: int) -> list[Image.Image]:
+def pages_from(data: bytes, kind: str, max_pages: int, max_pixels: int, max_side: int = 0) -> list[Image.Image]:
     if kind != "pdf":
         from app.media.files import load_image
 
-        return [load_image(data, max_pixels).image]
+        return [load_image(data, max_pixels, max_side).image]
     try:
         with pikepdf.open(io.BytesIO(data)) as pdf:
             count = len(pdf.pages)
@@ -121,7 +121,13 @@ def pages_from(data: bytes, kind: str, max_pages: int, max_pixels: int) -> list[
         raise BadFile(f"The PDF has {count} pages. The limit is {max_pages}.")
     doc = pdfium.PdfDocument(data)
     try:
-        return [doc[i].render(scale=RENDER_DPI / 72).to_pil().convert("RGB") for i in range(count)]
+        pages = []
+        for i in range(count):
+            scale = RENDER_DPI / 72
+            if max_side:  # a PDF page can be metres wide
+                scale = min(scale, max_side / max(doc[i].get_size()))
+            pages.append(doc[i].render(scale=scale).to_pil().convert("RGB"))
+        return pages
     finally:
         doc.close()
 
@@ -197,10 +203,10 @@ def _aadhaar_and_fields(o: Outcome, lines: list[Line], rules: dict) -> bool:
     return True
 
 
-def _card(data: bytes, rules: dict, max_pixels: int) -> Outcome:
+def _card(data: bytes, rules: dict, max_pixels: int, max_side: int) -> Outcome:
     from app.media.files import load_image
 
-    o, gray = card.process(load_image(data, max_pixels).image, rules)
+    o, gray = card.process(load_image(data, max_pixels, max_side).image, rules)
     lines = get_ocr().read(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))
     if rules.get("reject_aadhaar") and looks_like_aadhaar(" ".join(line.text for line in lines)):
         # Rule R10 comes first, whatever else failed: the customer sees this message and the file goes.
@@ -224,20 +230,21 @@ def _card(data: bytes, rules: dict, max_pixels: int) -> Outcome:
     return o
 
 
-def process(data: bytes, kind: str, rules: dict, options: dict, is_sample: bool, max_pixels: int) -> Outcome:
+def process(data: bytes, kind: str, rules: dict, options: dict, is_sample: bool, max_pixels: int,
+            max_side: int = 0) -> Outcome:
     if rules.get("check_only"):
         return statement.process(data, kind, rules, options)
     if rules.get("payment_card"):
         if kind == "pdf":
             raise BadFile("Upload a photo of the front of the card (JPG, PNG or HEIC), not a PDF.")
         from app.media.files import load_image
-        return paycard.process(load_image(data, max_pixels).image, rules, options)
+        return paycard.process(load_image(data, max_pixels, max_side).image, rules, options)
     if rules.get("output", {}).get("format") == "JPEG":
         if kind == "pdf":
             raise BadFile("Upload a photo of the card (JPG, PNG or HEIC), not a PDF.")
-        return _card(data, rules, max_pixels)
+        return _card(data, rules, max_pixels, max_side)
     o = Outcome(provider="rapidocr")
-    pages = pages_from(data, kind, rules.get("max_pages", 5), max_pixels)
+    pages = pages_from(data, kind, rules.get("max_pages", 5), max_pixels, max_side)
     o.input_checks.append(ok("readable", f"{len(pages)} page(s)"))
     cleaned: list[Image.Image] = []
     all_lines: list[Line] = []

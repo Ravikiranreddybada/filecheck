@@ -4,6 +4,7 @@ Queues: "media" (CPU work, no outside network) and "agent" (WhatsApp and the LLM
 """
 import logging
 import re
+import threading
 import time
 from datetime import timedelta
 
@@ -17,6 +18,9 @@ from app.models import Customer, File, Message, OrderItem
 from app.orders import service
 
 log = logging.getLogger("jobs")
+# One file check at a time in a process: two at once do not fit a 512 MB server (the one-process demo runs
+# both the "instant" and the "media" worker threads).
+_ONE_CHECK = threading.Lock()
 URL = re.compile(r"https?://\S+")
 WA_KINDS = {"jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}  # rule R4: HEIC goes to the web
 
@@ -33,14 +37,17 @@ def process_item(db, p: dict) -> None:
     order_id = item.order_id
     with timing.run(on_step=lambda step: events.progress(order_id, p["item_id"], step)) as ms:
         timing.add("queue_wait", p.get("_waited_ms", 0.0))
-        with timing.step("read"):
-            data = get_storage().get(original.storage_key)
         kind, rules, options = item.spec.kind, dict(item.spec.rules), dict(item.options)
-        is_sample, item_id, code, size = original.is_sample, item.id, item.spec.code, len(data)
-        db.commit()  # no transaction stays open during the slow work
-        t = time.perf_counter()
-        outcome = pipeline.process(kind, rules, data, options, is_sample)
-        timing.add("pipeline", (time.perf_counter() - t) * 1000)
+        is_sample, item_id, code, key = original.is_sample, item.id, item.spec.code, original.storage_key
+        db.commit()  # no transaction stays open during the wait and the slow work
+        with _ONE_CHECK:
+            with timing.step("read"):
+                data = get_storage().get(key)
+            size = len(data)
+            t = time.perf_counter()
+            outcome = pipeline.process(kind, rules, data, options, is_sample)
+            timing.add("pipeline", (time.perf_counter() - t) * 1000)
+            del data
     t = time.perf_counter()
     service.apply_outcome(db, item_id, outcome, timings=ms)
     log.info("file check %s %d KB %s save=%.0fms", code, size // 1024,
